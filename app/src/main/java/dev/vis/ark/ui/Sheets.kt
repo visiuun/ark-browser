@@ -110,6 +110,78 @@ private suspend fun extractPage(tab: Tab): Extracted? {
 }
 
 @Composable
+fun BrowseContent() {
+    val cs = MaterialTheme.colorScheme
+    val state = dev.vis.ark.browser.BrowseForMe.state
+    val query = dev.vis.ark.browser.BrowseForMe.query
+    Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState())) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { MIcon(Sym.Bolt, null, tint = cs.onPrimaryContainer) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Browse for me", style = MaterialTheme.typography.titleLarge)
+                Text(query, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        when (state) {
+            is dev.vis.ark.browser.BrowseForMe.State.Working -> {
+                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    LoadingIndicator(Modifier.size(56.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(state.step, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(14.dp))
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { state.progress / 100f },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    )
+                }
+            }
+            is dev.vis.ark.browser.BrowseForMe.State.Failed -> {
+                Surface(shape = RoundedCornerShape(arkCorner(20.dp)), color = cs.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(state.message, color = cs.onErrorContainer)
+                        TextButton(onClick = { dev.vis.ark.browser.BrowseForMe.start(query) }) { Text("Try again") }
+                    }
+                }
+            }
+            is dev.vis.ark.browser.BrowseForMe.State.Done -> {
+                Text(state.answer, style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(18.dp))
+                Text("Sources", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                state.sources.forEachIndexed { i, src ->
+                    Surface(
+                        onClick = { dev.vis.ark.browser.BrowseForMe.close(); Browser.open(src.url, inNewTab = false) },
+                        shape = RoundedCornerShape(arkCorner(18.dp)),
+                        color = cs.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    ) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("[${i + 1}]", style = MaterialTheme.typography.labelLarge, color = cs.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(src.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(src.host, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Written by ${state.model} from the pages above. Check the sources before trusting a number.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                )
+            }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
 fun SummaryContent(tab: Tab) {
     val cs = MaterialTheme.colorScheme
     var summary by remember { mutableStateOf<Summarizer.Summary?>(null) }
@@ -175,7 +247,7 @@ fun SummaryContent(tab: Tab) {
 
                 // One-time choice: real AI summaries (page text goes to Pollinations) or on-device only.
                 if (!tab.private && Prefs.aiSummary == 0) {
-                    Surface(shape = RoundedCornerShape(28.dp), color = cs.tertiaryContainer) {
+                    Surface(shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.tertiaryContainer) {
                         Column(Modifier.padding(18.dp)) {
                             Text("Get a smarter summary?", style = MaterialTheme.typography.titleMedium, color = cs.onTertiaryContainer)
                             Text(
@@ -194,7 +266,7 @@ fun SummaryContent(tab: Tab) {
 
                 val a = ai
                 if (aiAllowed && (aiLoading || a != null)) {
-                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest) {
+                    Surface(shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerHighest) {
                         Column(Modifier.padding(18.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 MIcon(Sym.Bolt, null, Modifier.size(18.dp), tint = cs.primary)
@@ -214,7 +286,7 @@ fun SummaryContent(tab: Tab) {
                 } else {
                     val err = aiError
                     if (aiAllowed && err != null) {
-                        Surface(shape = RoundedCornerShape(20.dp), color = cs.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(arkCorner(20.dp)), color = cs.errorContainer, modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(err, style = MaterialTheme.typography.bodySmall, color = cs.onErrorContainer, modifier = Modifier.weight(1f))
                                 TextButton(onClick = { aiRun++ }) { Text("Retry") }
@@ -222,7 +294,7 @@ fun SummaryContent(tab: Tab) {
                         }
                         Spacer(Modifier.height(10.dp))
                     }
-                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest) {
+                    Surface(shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerHighest) {
                         Column(Modifier.padding(18.dp)) {
                             Text("Key sentences", style = MaterialTheme.typography.titleMedium, color = cs.primary)
                             s.bullets.forEach { b -> Bullet(b) }
@@ -283,7 +355,7 @@ private fun Topics(topics: List<String>) {
 @Composable
 private fun InfoPill(value: String, label: String, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainerHighest).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(arkCorner(20.dp))).background(cs.surfaceContainerHighest).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(label, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
     }
@@ -554,7 +626,7 @@ fun ContextMenuContent(tab: Tab, el: GeckoSession.ContentDelegate.ContextElement
 
     Column(Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState())) {
         if (el.type == GeckoSession.ContentDelegate.ContextElement.TYPE_IMAGE && src != null) {
-            NetImage(src, Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(28.dp)))
+            NetImage(src, Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(arkCorner(28.dp))))
             Spacer(Modifier.height(12.dp))
         }
         Text(

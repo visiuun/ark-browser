@@ -2,10 +2,21 @@
 
 package dev.vis.ark.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +28,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,15 +41,20 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.IconButton
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +69,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -60,6 +78,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.offset
 import dev.vis.ark.browser.Browser
+import dev.vis.ark.data.Prefs
+import dev.vis.ark.data.Space
 import dev.vis.ark.browser.Tab
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -72,8 +92,16 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
     var grid by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var newSpace by remember { mutableStateOf(false) }
+    var editSpace by remember { mutableStateOf<Space?>(null) }
+    var moveTab by remember { mutableStateOf<Tab?>(null) }
     val needle = query.trim()
-    val list = Browser.tabs.filter { it.private == privateMode && (!searching || needle.isEmpty() || it.title.contains(needle, true) || it.url.contains(needle, true)) }
+    val spaceFilter = if (privateMode) 0L else Prefs.activeSpace
+    val list = Browser.tabs.filter {
+        it.private == privateMode && (spaceFilter == 0L || it.space == spaceFilter) &&
+            (!searching || needle.isEmpty() || it.title.contains(needle, true) || it.url.contains(needle, true))
+    }
+    fun spaceOf(t: Tab): Space? = Prefs.spaces.firstOrNull { it.id == t.space }
 
     Box(
         Modifier
@@ -120,15 +148,20 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (list.isEmpty()) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.size(140.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) { MIcon(Sym.Add, null, Modifier.size(56.dp), tint = cs.onPrimaryContainer) }
-                        Spacer(Modifier.height(20.dp))
-                        val nothingFound = searching && needle.isNotEmpty()
-                        Text(if (nothingFound) "No tab matches" else if (privateMode) "No private tabs" else "No open tabs", style = MaterialTheme.typography.headlineSmall)
-                        Text(if (nothingFound) "Try a word from its title or address" else "Tap + to start browsing", color = cs.onSurfaceVariant)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.94f),
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(140.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) { MIcon(Sym.Add, null, Modifier.size(56.dp), tint = cs.onPrimaryContainer) }
+                            Spacer(Modifier.height(20.dp))
+                            val nothingFound = searching && needle.isNotEmpty()
+                            Text(if (nothingFound) "No tab matches" else if (privateMode) "No private tabs" else "No open tabs", style = MaterialTheme.typography.headlineSmall)
+                            Text(if (nothingFound) "Try a word from its title or address" else "Tap + to start browsing", color = cs.onSurfaceVariant)
+                        }
                     }
                 } else if (grid || searching) {
                     LazyVerticalGrid(
@@ -136,12 +169,28 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(list, key = { it.id }) { t ->
-                            TabCard(t, compact = true, onOpen = { Browser.select(t); onClose() }, onCloseTab = { Browser.close(t) })
+                            TabCard(
+                                t, compact = true, modifier = Modifier.animateItem(),
+                                onOpen = { Browser.select(t, wake = false); onClose() },
+                                onCloseTab = { Browser.close(t, wake = false) },
+                                space = spaceOf(t),
+                                onMoveSpace = if (Prefs.spaces.isEmpty()) null else ({ moveTab = t }),
+                            )
                         }
                     }
                 } else {
                     val start = list.indexOfFirst { it.id == Browser.currentId }.coerceAtLeast(0)
                     val pager = rememberPagerState(initialPage = start) { list.size }
+                    // The list can shrink under the pager (a swipe-to-close, Clear, Undo). Keep the focused card
+                    // under the pager's page and slide to it in about 200 ms, so focus and card never disagree.
+                    val ids = list.map { it.id }
+                    LaunchedEffect(ids, Browser.currentId) {
+                        if (ids.isEmpty()) return@LaunchedEffect
+                        val target = ids.indexOf(Browser.currentId).coerceAtLeast(0)
+                        if (pager.currentPage != target) {
+                            pager.animateScrollToPage(target, animationSpec = tween(200, easing = FastOutSlowInEasing))
+                        }
+                    }
                     HorizontalPager(
                         state = pager,
                         contentPadding = PaddingValues(horizontal = 64.dp),
@@ -160,10 +209,34 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
                             },
                             contentAlignment = Alignment.Center,
                         ) {
-                            TabCard(t, compact = false, onOpen = { Browser.select(t); onClose() }, onCloseTab = { Browser.close(t) })
+                            // The incoming card (the next tab after a close) fades and scales in instead of
+                            // snapping into the slot.
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = true,
+                                enter = fadeIn(tween(160)) + scaleIn(tween(160), initialScale = 0.92f),
+                            ) {
+                                TabCard(
+                                    t, compact = false,
+                                    onOpen = { Browser.select(t, wake = false); onClose() },
+                                    onCloseTab = { Browser.close(t, wake = false) },
+                                    space = spaceOf(t),
+                                    onMoveSpace = if (Prefs.spaces.isEmpty()) null else ({ moveTab = t }),
+                                )
+                            }
                         }
                     }
                 }
+            }
+
+            // Spaces: local tab groups, above the bottom bar. Hidden in private mode.
+            if (!privateMode && (Prefs.spaces.isNotEmpty() || true)) {
+                SpaceRow(
+                    spaces = Prefs.spaces,
+                    active = Prefs.activeSpace,
+                    onPick = { id -> Prefs.activeSpace = if (Prefs.activeSpace == id) 0L else id },
+                    onEdit = { editSpace = it },
+                    onNew = { newSpace = true },
+                )
             }
 
             // Bottom bar: view mode · new tab · clear all (Arc's switcher layout)
@@ -190,23 +263,249 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
             }
         }
     }
+
+    if (newSpace) SpaceDialog(
+        editing = null,
+        onDismiss = { newSpace = false },
+        onSave = { name, color, emoji -> Prefs.addSpace(name, color, emoji)?.let { Prefs.activeSpace = it.id }; newSpace = false },
+    )
+    editSpace?.let { sp ->
+        SpaceDialog(
+            editing = sp,
+            onDismiss = { editSpace = null },
+            onSave = { name, color, emoji -> Prefs.updateSpace(sp.copy(name = name, color = color, emoji = emoji.trim().take(4))); editSpace = null },
+            onDelete = { Prefs.removeSpace(sp.id); editSpace = null },
+        )
+    }
+    moveTab?.let { t ->
+        AlertDialog(
+            onDismissRequest = { moveTab = null },
+            title = { Text("Move tab to…") },
+            text = {
+                Column {
+                    TextButton(onClick = { t.space = 0L; Browser.save(); moveTab = null }) { Text("No space") }
+                    Prefs.spaces.forEach { sp ->
+                        TextButton(onClick = { t.space = sp.id; Browser.save(); moveTab = null }) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(SpaceColor(sp.color)))
+                            Spacer(Modifier.width(10.dp))
+                            Text(sp.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { moveTab = null }) { Text("Done") } },
+        )
+    }
+}
+
+private val SpacePalette = listOf(
+    0xFF8E3F63, 0xFF2F6B5F, 0xFF3D5A96, 0xFF8A5A2B, 0xFF6B4E8E, 0xFF3F6B33,
+)
+
+internal fun SpaceColor(index: Int): Color = Color(SpacePalette[index.coerceIn(0, SpacePalette.size - 1)])
+
+@Composable
+private fun SpaceRow(
+    spaces: List<Space>,
+    active: Long,
+    onPick: (Long) -> Unit,
+    onEdit: (Space) -> Unit,
+    onNew: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    // Floats centred above the new-tab pill; adding a space shifts the row left. The + disappears at five.
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (spaces.isNotEmpty()) {
+            Surface(
+                onClick = { onPick(0L) },
+                shape = CircleShape,
+                color = if (active == 0L) cs.primaryContainer else cs.surfaceContainerHighest,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("All", style = MaterialTheme.typography.labelMedium, color = if (active == 0L) cs.onPrimaryContainer else cs.onSurfaceVariant)
+                }
+            }
+        }
+        spaces.forEach { sp ->
+            val selected = active == sp.id
+            Box(
+                Modifier.size(44.dp).clip(CircleShape)
+                    .background(if (selected) SpaceColor(sp.color) else SpaceColor(sp.color).copy(alpha = 0.26f))
+                    .combinedClickable(onClick = { onPick(sp.id) }, onLongClick = { onEdit(sp) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (sp.emoji.isNotBlank()) {
+                    Text(sp.emoji, style = MaterialTheme.typography.titleMedium)
+                } else {
+                    Text(
+                        sp.name.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (selected) Color.White else cs.onSurface,
+                    )
+                }
+            }
+        }
+        if (spaces.size < 5) Surface(
+            onClick = onNew,
+            shape = CircleShape,
+            color = cs.surfaceContainerHighest,
+            modifier = Modifier.size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) { MIcon(Sym.Add, "New space", Modifier.size(22.dp), tint = cs.onSurfaceVariant) }
+        }
+    }
 }
 
 @Composable
-private fun TabCard(t: Tab, compact: Boolean, onOpen: () -> Unit, onCloseTab: () -> Unit) {
+private fun SpaceDialog(editing: Space?, onDismiss: () -> Unit, onSave: (String, Int, String) -> Unit, onDelete: (() -> Unit)? = null) {
+    var name by remember { mutableStateOf(editing?.name ?: "") }
+    var color by remember { mutableStateOf(editing?.color ?: 0) }
+    var emoji by remember { mutableStateOf(editing?.emoji ?: "") }
+    var picking by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (editing == null) "New space" else "Edit space") },
+        text = {
+            Column {
+                // Icon first: a round picker with the chosen emoji, labelled to its right.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .background(if (emoji.isBlank()) SpaceColor(color).copy(alpha = 0.22f) else cs.surfaceContainerHigh)
+                            .clickable { picking = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (emoji.isBlank()) MIcon(Sym.Add, "Pick an icon", Modifier.size(22.dp), tint = cs.onSurfaceVariant)
+                        else Text(emoji, style = MaterialTheme.typography.headlineSmall)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Icon", style = MaterialTheme.typography.titleMedium)
+                        Text("Optional — tap to pick an emoji", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    }
+                    if (emoji.isNotBlank()) TextButton(onClick = { emoji = "" }) { Text("Clear") }
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = name, onValueChange = { if (it.length <= 24) name = it },
+                    label = { Text("Name") }, placeholder = { Text("Work, Recipes…") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(SpacePalette.size) { i ->
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape)
+                                .background(SpaceColor(i))
+                                .clickable { color = i },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (color == i) MIcon(Sym.Check, "Selected color", Modifier.size(18.dp), tint = Color.White)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Spaces stay on this phone. Their tabs and pins are not synced.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(name, color, emoji) }) { Text(if (editing == null) "Create" else "Save") } },
+        dismissButton = {
+            Row {
+                if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = cs.error) }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+    if (picking) EmojiPickerDialog(onDismiss = { picking = false }) { e -> emoji = e; picking = false }
+}
+
+private val SpaceEmojis: List<List<String>> = listOf(
+    "😀 😃 😄 😁 😆 😅 😂 🙂 😉 😊 😇 🥰 😍 🤩 😘 😎 🤓 🥳 😏 😒 🙄 😬 😴 🤔 🤗 🤭 😷 🤒 🥵 🥶 😵 🤯",
+    "👋 🤚 ✋ 👌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 👏 🙌 👐 🤝 🙏 💪 🧠 👀",
+    "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦅 🦉 🦄 🐝 🐛 🦋 🐌 🐞 🐢 🐍 🐙 🦀 🐬 🐳 🦈 🌵 🌲 🌳 🌴 🌱 🌿 🍀 🌷 🌹 🌺 🌸 🌼 🌻",
+    "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🥦 🥕 🌽 🍞 🧀 🥚 🍳 🥓 🍔 🍟 🍕 🌮 🍝 🍜 🍲 🍣 🍱 🍙 🍚 🍧 🍨 🍦 🍰 🎂 🍭 🍫 🍿 🍩 🍪 ☕ 🍵 🧋",
+    "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🏒 🏑 🥅 ⛳ 🏹 🎣 🥊 🥋 🛹 🛼 🎿 🏂 🏋️ 🤸 ⛹️ 🏌️ 🏇 🧘 🏄 🏊 🚴",
+    "🚗 🚕 🚙 🚌 🚎 🚓 🚑 🚒 🚐 🚚 🛴 🚲 🛵 🏍️ 🚂 🚄 🚈 🚉 ✈️ 🛫 🛬 🚀 🛸 🚁 ⛵ 🚤 🛳️ 🚢",
+    "⌚ 📱 💻 ⌨️ 🖥️ 🖨️ 🖱️ 🕹️ 💾 💿 📷 📸 📹 🎥 📞 📺 📻 🎧 🎤 🎼 🎹 🥁 🎸 🎻 🎨 🖌️ ✏️ 📝 📖 📚 📕 🔖 📌 📎 ✂️ 🗑️ 🔒 🔓 🔑 🛠️ 🔧 🔨 ⚙️ 🧲 💣 🔪 🛡️ 💎 💰 💳 🧸 🎁 🎈 🎀 🪄",
+    "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 ☮️ ✝️ ☪️ ☸️ ✡️ ☯️ ⚛️ ⚠️ ✅ ❌ ❓ ❗ 💯 🔥 ⭐ 🌟 ✨ ⚡ 🌈 ☀️ 🌙",
+    "🏁 🚩 🎌 🏳️ 🏳️‍🌈 🏴‍☠️",
+).map { it.split(' ').filter(String::isNotBlank) }
+
+@Composable
+private fun EmojiPickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Space icon") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = typed, onValueChange = { typed = it.take(6) },
+                    label = { Text("Type an emoji") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(8),
+                    modifier = Modifier.heightIn(max = 300.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    items(SpaceEmojis.flatten()) { e ->
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape).clickable { onPick(e) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text(e, style = MaterialTheme.typography.titleMedium) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (typed.isNotBlank()) onPick(typed.trim()) else onDismiss() }) {
+                Text(if (typed.isBlank()) "Close" else "Use")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun TabCard(
+    t: Tab,
+    compact: Boolean,
+    onOpen: () -> Unit,
+    onCloseTab: () -> Unit,
+    modifier: Modifier = Modifier,
+    space: Space? = null,
+    onMoveSpace: (() -> Unit)? = null,
+) {
     val cs = MaterialTheme.colorScheme
     val drag = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val motion = MaterialTheme.motionScheme
+    val selected = t.id == Browser.currentId
+    val borderColor by animateColorAsState(
+        if (selected) cs.primary else Color.Transparent,
+        tween(160), label = "tabBorder",
+    )
+    val cardScale by animateFloatAsState(if (selected) 1f else 0.97f, tween(160), label = "tabScale")
     Column(
-        Modifier
+        modifier
             .offset { IntOffset(0, drag.value.roundToInt()) }
             .graphicsLayer { alpha = 1f - (-drag.value / 900f).coerceIn(0f, 0.8f) }
             .pointerInput(t.id) {
                 detectVerticalDragGestures(
                     onDragEnd = {
                         scope.launch {
-                            if (drag.value < -260f) { drag.animateTo(-2200f, motion.fastSpatialSpec()); onCloseTab() }
+                            // A short, deliberate throw: the next card's focus animation covers the rest, so the
+                            // switcher never sits on an empty slot while a sleeping tab restores.
+                            if (drag.value < -260f) { drag.animateTo(-1600f, tween(150, easing = FastOutLinearInEasing)); onCloseTab() }
                             else drag.animateTo(0f, motion.defaultSpatialSpec())
                         }
                     },
@@ -225,11 +524,14 @@ private fun TabCard(t: Tab, compact: Boolean, onOpen: () -> Unit, onCloseTab: ()
             if (t.asleep) MIcon(Sym.Bedtime, "Asleep", Modifier.padding(horizontal = 4.dp).size(if (compact) 15.dp else 18.dp), tint = cs.onSurfaceVariant)
             if (compact) IconButton(onClick = onCloseTab, modifier = Modifier.size(48.dp)) { MIcon(Sym.Close, "Close tab", Modifier.size(20.dp), tint = cs.onSurfaceVariant) }
         }
-        val shape = RoundedCornerShape(if (compact) 24.dp else 40.dp)
+        val shape = RoundedCornerShape(arkCorner(if (compact) 24.dp else 40.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(if (compact) 0.72f else 0.6f)) {
         Surface(
             onClick = onOpen, shape = shape, color = cs.surfaceContainerHigh,
-            border = if (t.id == Browser.currentId) androidx.compose.foundation.BorderStroke(3.dp, cs.primary) else null,
-            modifier = Modifier.fillMaxWidth().aspectRatio(if (compact) 0.72f else 0.6f).semantics {
+            // Kept at 3 dp even when transparent, so gaining focus animates the colour instead of nudging layout.
+            border = androidx.compose.foundation.BorderStroke(3.dp, borderColor),
+            modifier = Modifier.fillMaxSize()
+                .graphicsLayer { scaleX = cardScale; scaleY = cardScale }.semantics {
                 contentDescription = "Open " + t.displayTitle
                 customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Close tab") { onCloseTab(); true })
             },
@@ -241,14 +543,34 @@ private fun TabCard(t: Tab, compact: Boolean, onOpen: () -> Unit, onCloseTab: ()
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.vis.ark.data.SessionStore.loadThumb(t.id) }?.let { thumb = it }
             }
             val shown = thumb
-            if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            else Box(contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Favicon(t.favicon, t.host, if (compact) 56.dp else 88.dp, shape = MaterialShapes.Cookie9Sided.toShape(), container = cs.primaryContainer)
-                    Spacer(Modifier.height(14.dp))
-                    Text(t.host, color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            Box(Modifier.fillMaxSize()) {
+                if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+                else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Favicon(t.favicon, t.host, if (compact) 56.dp else 88.dp, shape = MaterialShapes.Cookie9Sided.toShape(), container = cs.primaryContainer)
+                        Spacer(Modifier.height(14.dp))
+                        Text(t.host, color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
+        }
+        // Space badge at the card's top-left, above the rounded thumbnail: emoji, or its colour.
+        // Tapping it moves the tab, which is also the only place a space can be picked.
+        if (onMoveSpace != null) {
+            Box(
+                Modifier.align(Alignment.TopStart).padding(10.dp)
+                    .size(if (compact) 28.dp else 32.dp).clip(CircleShape)
+                    .background(cs.surfaceContainerHighest.copy(alpha = 0.95f))
+                    .clickable(onClick = onMoveSpace),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!space?.emoji.isNullOrBlank()) Text(space.emoji, style = MaterialTheme.typography.labelLarge)
+                else Box(
+                    Modifier.size(if (compact) 13.dp else 15.dp).clip(CircleShape)
+                        .background(space?.let { SpaceColor(it.color) } ?: cs.outline),
+                )
+            }
+        }
         }
     }
 }

@@ -195,8 +195,15 @@ object Browser {
 
     // ---------------------------------------------------------------- tabs
 
-    fun newTab(url: String?, private: Boolean = false, select: Boolean = true, parent: Tab? = null): Tab {
+    fun newTab(
+        url: String?,
+        private: Boolean = false,
+        select: Boolean = true,
+        parent: Tab? = null,
+        space: Long = if (private) 0L else Prefs.activeSpace,
+    ): Tab {
         val t = Tab(nextId++, private, url ?: "", parentId = parent?.id)
+        t.space = space
         val idx = parent?.let { tabs.indexOf(it) }?.takeIf { it >= 0 }
         if (idx != null) tabs.add(idx + 1, t) else tabs.add(t)
         if (private && url != null) dev.vis.ark.net.Net.keepOffDisk(hostOf(url))
@@ -257,7 +264,11 @@ object Browser {
         } else if (tries < 150) main.postDelayed({ whenOpen(t, s, tries + 1) }, 20)
     }
 
-    fun select(t: Tab?) {
+    /**
+     * Focuses [t]. [wake] false only moves the focus: the session is created when [wakeCurrent] runs, so the tab
+     * switcher can close a tab and move to the next card without paying for a sleeping tab's restore behind it.
+     */
+    fun select(t: Tab?, wake: Boolean = true) {
         val old = current
         if (old != null && old !== t) old.session?.takeIf { it.isOpen }?.let {
             it.setActive(false); it.setFocused(false); it.setPriorityHint(GeckoSession.PRIORITY_DEFAULT)
@@ -266,10 +277,31 @@ object Browser {
         showBar()
         if (t != null) {
             t.lastUsed = System.currentTimeMillis()
-            whenOpen(t, ensureSession(t))
+            if (wake) whenOpen(t, ensureSession(t))
         }
         viewEpoch++
         save()
+    }
+
+    /** Opens the focused tab if it is still asleep. Called when the tab switcher (or another cover) closes. */
+    fun wakeCurrent() {
+        val t = current ?: return
+        whenOpen(t, ensureSession(t))
+        viewEpoch++
+    }
+
+    /**
+     * Picks what to focus after [closed] (which was current) leaves the list at [closedIndex]. A live parent tab
+     * wins; otherwise the most recently used tab that is already awake, so switching back needs no restore. With
+     * none awake, take the nearest card in list order (after the closed one, then before it).
+     */
+    private fun chooseNextFocus(closed: Tab, closedIndex: Int): Tab? {
+        val priv = closed.private
+        tabs.firstOrNull { it.id == closed.parentId && it.private == priv }?.let { return it }
+        val sameKind = tabs.filter { it.private == priv }
+        if (sameKind.isEmpty()) return null
+        sameKind.filter { it.session != null }.maxByOrNull { it.lastUsed }?.let { return it }
+        return sameKind.minByOrNull { kotlin.math.abs(tabs.indexOf(it) - closedIndex) }
     }
 
     /** Remembers a closed tab so it can be reopened; private tabs and pages that aren't websites aren't kept. */
@@ -286,7 +318,7 @@ object Browser {
     }
 
     /** Brings a closed tab back where it was, with its history. */
-    fun reopen(c: Closed, at: Int = tabs.size, select: Boolean = true): Tab {
+    fun reopen(c: Closed, at: Int = tabs.size, select: Boolean = true, wake: Boolean = true): Tab {
         if (closed.remove(c)) saveClosed()
         val t = Tab(nextId++, c.private, c.url, initialTitle = c.title)
         t.desktop = c.desktop
@@ -294,7 +326,7 @@ object Browser {
         t.stateDirty = t.state != null
         SessionStore.deleteState(c.id)
         tabs.add(at.coerceIn(0, tabs.size), t)
-        if (select) select(t)
+        if (select) select(t, wake)
         save()
         return t
     }
@@ -319,23 +351,18 @@ object Browser {
         return n
     }
 
-    fun close(t: Tab, undoable: Boolean = true) {
+    fun close(t: Tab, undoable: Boolean = true, wake: Boolean = true) {
         val idx = tabs.indexOf(t)
         if (idx < 0) return
         val wasCurrent = t === current
         tabs.removeAt(idx)
-        val title = t.title; val priv = t.private
+        val title = t.title
         Media.tabClosed(t)
         val entry = archive(t)
         t.session?.close(); t.session = null; t.port = null
-        if (wasCurrent) {
-            val parent = tabs.firstOrNull { it.id == t.parentId && it.private == priv }
-            val sameKind = tabs.filter { it.private == priv }
-            val next = parent ?: sameKind.getOrNull((sameKind.indexOfFirst { tabs.indexOf(it) >= idx }).takeIf { it >= 0 } ?: (sameKind.size - 1))
-            select(next)
-        }
+        if (wasCurrent) select(chooseNextFocus(t, idx), wake)
         save()
-        if (undoable && entry != null) host?.snack("Closed ${title.ifBlank { entry.url }.take(32)}", "Undo") { reopen(entry, idx) }
+        if (undoable && entry != null) host?.snack("Closed ${title.ifBlank { entry.url }.take(32)}", "Undo") { reopen(entry, idx, wake = wake) }
     }
 
     fun closeAll(private: Boolean, undoable: Boolean = true) {
@@ -438,8 +465,14 @@ object Browser {
     // ---------------------------------------------------------------- sleeping tabs
 
     private const val MINUTE = 60_000L
-    /** Settings › Tabs › "Put tabs to sleep": after 5 minutes, 30 minutes, 2 hours, or never. */
-    private fun sleepAfter(): Long = when (Prefs.sleepAfter) { 0 -> 5 * MINUTE; 1 -> 30 * MINUTE; 2 -> 120 * MINUTE; else -> Long.MAX_VALUE }
+    /** Settings › Tabs › "Put tabs to sleep": after 5 minutes, 30 minutes, 2 hours, never, or a custom number of minutes. */
+    private fun sleepAfter(): Long = when (Prefs.sleepAfter) {
+        0 -> 5 * MINUTE
+        1 -> 30 * MINUTE
+        2 -> 120 * MINUTE
+        3 -> Long.MAX_VALUE
+        else -> Prefs.sleepCustomMinutes.coerceIn(1, 240) * MINUTE
+    }
     /** Settings › Tabs › "Close unused tabs": never, after a day, a week or a month. */
     private fun closeAfter(): Long = when (Prefs.closeAfter) { 1 -> 24 * 60 * MINUTE; 2 -> 7 * 24 * 60 * MINUTE; 3 -> 30L * 24 * 60 * MINUTE; else -> Long.MAX_VALUE }
 
@@ -563,7 +596,10 @@ object Browser {
     private val saver = Runnable { saveNow() }
     private var lastIndex: String? = null
     /** Coalesces saves: a page reports new scroll and form state several times a second while it moves. */
-    fun save() { main.removeCallbacks(saver); main.postDelayed(saver, 1_200) }
+    fun save() {
+        main.removeCallbacks(saver); main.postDelayed(saver, 1_200)
+        dev.vis.ark.sync.FirefoxSync.tabsChanged()
+    }
 
     /** [sync] also waits until the files are on disk (leaving the app, tests). */
     fun saveNow(sync: Boolean = false) {
@@ -573,7 +609,7 @@ object Browser {
         val arr = JSONArray()
         for (t in tabs) {
             if (t.private || t.url.isBlank() || t.url == BLANK) continue
-            arr.put(JSONObject().put("id", t.id).put("url", t.url).put("title", t.title).put("desktop", t.desktop).put("used", t.lastUsed).put("icon", t.iconUrl ?: JSONObject.NULL))
+            arr.put(JSONObject().put("id", t.id).put("url", t.url).put("title", t.title).put("desktop", t.desktop).put("used", t.lastUsed).put("icon", t.iconUrl ?: JSONObject.NULL).put("space", t.space))
             // Only a tab whose state changed is written, and only its own file.
             if (t.stateDirty) { t.state?.let { SessionStore.writeState(t.id, it.toString()) }; t.stateDirty = false }
         }
@@ -631,6 +667,7 @@ object Browser {
                 val t = Tab(j.getLong("id"), false, url, initialTitle = j.optString("title"))
                 t.desktop = j.optBoolean("desktop")
                 t.lastUsed = j.optLong("used", now)
+                t.space = j.optLong("space", 0L)
                 t.iconUrl = j.optString("icon").takeIf { it.startsWith("http") }
                 list += t
                 keep += t.id
@@ -638,7 +675,9 @@ object Browser {
             }
             tabs.addAll(list)
             val cur = o.optLong("current", -1)
-            tabs.firstOrNull { it.id == cur }?.let { select(it) }
+            // The tab that was in front may have been closed while Ark was away. Fall back to the most recently
+            // used one instead of starting with nothing in front but a switcher full of tabs.
+            (tabs.firstOrNull { it.id == cur } ?: tabs.maxByOrNull { it.lastUsed })?.let { select(it) }
         }
         runCatching {
             val arr = JSONArray(SessionStore.readClosed() ?: return@runCatching)
@@ -691,6 +730,12 @@ object Browser {
             override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { t.canForward = canGoForward }
 
             override fun onLoadRequest(session: GeckoSession, request: NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
+                // Firefox Accounts redirect: complete sign-in instead of loading the success page.
+                if (dev.vis.ark.sync.FirefoxSync.interceptAuthRedirect(request.uri)) {
+                    // The sign-in tab has done its job; close it once the code is consumed.
+                    main.postDelayed({ if (tabs.contains(t)) close(t, undoable = false) }, 400)
+                    return GeckoResult.deny()
+                }
                 // "Try again" on an error page: reload with a fresh DNS lookup and connection, not from cache.
                 if (request.uri == RETRY_URI) {
                     t.failedUri = null

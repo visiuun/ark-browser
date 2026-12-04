@@ -22,6 +22,15 @@ val signing = Properties().apply {
 }
 val hasSigning = signing.getProperty("new.store") != null
 
+// Firefox Accounts client. Empty by default so a build without credentials simply hides Sync.
+// Put fxa.clientId / fxa.redirectUri in local.properties (not committed).
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun localString(name: String): String =
+    (project.findProperty(name) ?: localProps.getProperty(name) ?: "").toString()
+
 android {
     namespace = "dev.vis.ark"
     compileSdk {
@@ -32,9 +41,11 @@ android {
         applicationId = "dev.vis.ark"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.7.0"
+        versionCode = 27
+        versionName = "1.8.0"
         buildConfigField("String", "UPDATE_REPO", "\"visiuun/ark-browser\"")
+        buildConfigField("String", "FXA_CLIENT_ID", "\"${localString("fxa.clientId")}\"")
+        buildConfigField("String", "FXA_REDIRECT_URI", "\"${localString("fxa.redirectUri")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // -ParkIdSuffix=.base installs a second copy next to the normal one (side-by-side benchmarking).
         providers.gradleProperty("arkIdSuffix").orNull?.let { applicationIdSuffix = it }
@@ -102,6 +113,23 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    // GeckoView already ships Glean's native code inside libxul.so; the standalone glean-native AAR
+    // ships a second libxul.so and the APK cannot contain both.
+    configurations.all { exclude(group = "org.mozilla.telemetry", module = "glean-native") }
+
+    // Firefox Sync: Mozilla Application Services (MPL-2.0), the same engines Firefox and Zen use.
+    implementation("org.mozilla.appservices:fxaclient:162.0")
+    implementation("org.mozilla.appservices:syncmanager:162.0")
+    implementation("org.mozilla.appservices:places:162.0")
+    implementation("org.mozilla.appservices:tabs:162.0")
+    implementation("org.mozilla.appservices:logins:162.0")
+    implementation("org.mozilla.appservices:db-crypto:162.0")
+    implementation("org.mozilla.appservices:viaduct:162.0")
+    // Android Components' HTTP client: Application Services has no network backend on Android until
+    // RustHttpConfig.setClient() gets one.
+    implementation("org.mozilla.components:concept-fetch:161.0.1")
+    implementation("org.mozilla.components:lib-fetch-httpurlconnection:161.0.1")
 
     // On-device tests: ./gradlew connectedX64DebugAndroidTest (emulator) or connectedArm64DebugAndroidTest (phone)
     androidTestImplementation("junit:junit:4.13.2")

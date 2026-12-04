@@ -10,16 +10,31 @@ import org.json.JSONObject
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-data class Pin(val url: String, val title: String)
+data class Pin(val url: String, val title: String, val space: Long = 0L)
+
+/** A named, colored tab group with its own pins. Never synced. */
+data class Space(val id: Long, val name: String, val color: Int, val emoji: String = "")
 
 /** App settings, backed by SharedPreferences and exposed as Compose state. */
 object Prefs {
     private lateinit var sp: SharedPreferences
+    private lateinit var appCtx: Context
 
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("ark", Context.MODE_PRIVATE)
+        appCtx = ctx.applicationContext
+        // 1.7 and earlier used this for website text (Gecko's font size factor). It now belongs to Ark's own
+        // UI, so reset the old value once instead of silently shrinking websites after the update.
+        if (!sp.contains("uiTextScale")) {
+            sp.edit {
+                putFloat("uiTextScale", 1f)
+                putFloat("uiScale", 1f)
+                putFloat("fontScale", 1f)
+            }
+        }
         loadPins()
+        loadSpaces()
         loadZoom()
         fireproof.addAll(loadSet("fireproof"))
         fireNever.addAll(loadSet("fireNever"))
@@ -34,6 +49,7 @@ object Prefs {
             val v: T = when (def) {
                 is Boolean -> sp.getBoolean(key, def) as T
                 is Int -> sp.getInt(key, def) as T
+                is Long -> sp.getLong(key, def) as T
                 is Float -> sp.getFloat(key, def) as T
                 is String -> (sp.getString(key, def) ?: def) as T
                 else -> def
@@ -48,6 +64,7 @@ object Prefs {
                 when (value) {
                     is Boolean -> putBoolean(key, value)
                     is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
                     is Float -> putFloat(key, value)
                     is String -> putString(key, value)
                 }
@@ -60,6 +77,12 @@ object Prefs {
     var oled by Pref("oled", false)
     var dynamicColor by Pref("dynamicColor", true)
     var webTheme by Pref("webTheme", 0)            // 0 follow app, 1 light, 2 dark
+    var uiTextScale by Pref("uiTextScale", 1f)     // Ark's own text (menus, settings), not website text
+    var uiScale by Pref("uiScale", 1f)             // Ark's layout: padding, bars, cards, icons
+    var accentColor by Pref("accentColor", 0)      // 0 = Ark default, otherwise an index into ThemeAccents
+    var cornerScale by Pref("cornerScale", 1f)     // 0.4 square-ish … 1.6 very round
+    var barOpacity by Pref("barOpacity", 1f)       // how solid the bottom bar looks
+    var accentCustom by Pref("accentCustom", 0L)   // ARGB when accentColor == -1
 
     // Search
     var searchEngine by Pref("searchEngine", "duckduckgo")
@@ -114,12 +137,14 @@ object Prefs {
     var aiSummary by Pref("aiSummary", 0)          // 0 ask, 1 use AI (Pollinations), 2 on-device only
 
     // Tabs
-    var sleepAfter by Pref("sleepAfter", 1)        // put idle tabs to sleep after: 0 five minutes, 1 half an hour, 2 two hours, 3 never
+    var sleepAfter by Pref("sleepAfter", 1)        // put idle tabs to sleep after: 0 five minutes, 1 half an hour, 2 two hours, 3 never, 4 custom
+    var sleepCustomMinutes by Pref("sleepCustomMinutes", 15) // used when sleepAfter == 4
     var closeAfter by Pref("closeAfter", 0)        // close tabs not used for: 0 never, 1 a day, 2 a week, 3 a month
     var preconnect by Pref("preconnect", true)     // open the connection to a site while its address is still being typed
     var readerSize by Pref("readerSize", 100)      // reading mode text size, in percent
     var geckoPrefsApplied by Pref("geckoPrefsApplied", "") // fingerprint of the engine preferences last written to the profile
     var restoreTabs by Pref("restoreTabs", true)
+    var startupMode by Pref("startupMode", 0)      // 0 last tab, 1 new tab (search), 2 homepage
     var askedNotifications by Pref("askedNotifications", false)
     var autoUpdate by Pref("autoUpdate", true)
     var updateLastCheck by Pref("updateLastCheck", "0")
@@ -130,42 +155,133 @@ object Prefs {
 
     // Pins
     val pins = mutableStateListOf<Pin>()
+    var widgetPinUrls by Pref("widgetPinUrls", "") // empty = all pins; otherwise a JSON array of URLs
+
+    // Spaces: local-only tab groups (max 5), each with its own pins. activeSpace 0 means "All".
+    val spaces = mutableStateListOf<Space>()
+    var activeSpace by Pref("activeSpace", 0L)
+
+    fun loadSpaces() {
+        spaces.clear()
+        val arr = runCatching { JSONArray(sp.getString("spaces", "[]")) }.getOrDefault(JSONArray())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            spaces += Space(o.optLong("id", i + 1L), o.optString("name", "Space"), o.optInt("color", i), o.optString("emoji", ""))
+        }
+    }
+
+    fun saveSpaces() {
+        val arr = JSONArray()
+        spaces.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("emoji", it.emoji)) }
+        sp.edit { putString("spaces", arr.toString()) }
+    }
+
+    /** Creates a space; returns null at the five-space limit. */
+    fun addSpace(name: String, color: Int, emoji: String = ""): Space? {
+        if (spaces.size >= 5) return null
+        val id = (spaces.maxOfOrNull { it.id } ?: 0L) + 1L
+        val s = Space(id, name.trim().ifBlank { "Space ${spaces.size + 1}" }.take(24), color, emoji.trim().take(4))
+        spaces += s; saveSpaces(); return s
+    }
+
+    fun updateSpace(s: Space) {
+        val i = spaces.indexOfFirst { it.id == s.id }
+        if (i >= 0) { spaces[i] = s; saveSpaces() }
+    }
+
+    fun removeSpace(id: Long) {
+        spaces.removeAll { it.id == id }
+        saveSpaces()
+        if (activeSpace == id) activeSpace = 0L
+        val gone = pins.filter { it.space == id }
+        if (gone.isNotEmpty()) { pins.removeAll { it.space == id }; savePins() }
+        dev.vis.ark.browser.Browser.tabs.filter { it.space == id }.forEach { it.space = 0L }
+    }
+
+    fun pinsFor(space: Long): List<Pin> = pins.filter { it.space == space }
+
+    // Firefox Sync. The account blob itself lives in FxaStore (Keystore-encrypted), not here.
+    var syncEnabled by Pref("syncEnabled", false)
+    var syncPersistedState by Pref("syncPersistedState", "")
+    var syncLastAt by Pref("syncLastAt", 0L)
+    var syncEngines by Pref("syncEngines", "tabs,bookmarks,passwords") // history is never synced
+    var syncDeviceName by Pref("syncDeviceName", "")
+    var syncEmail by Pref("syncEmail", "")
+    var pinsDirty by Pref("pinsDirty", false) // pins changed locally since the last push
+
+    private fun seedPins() {
+        pins += listOf(
+            Pin("https://en.wikipedia.org/", "Wikipedia"),
+            Pin("https://www.openstreetmap.org/", "OpenStreetMap"),
+            Pin("https://news.ycombinator.com/", "Hacker News"),
+            Pin("https://github.com/", "GitHub"),
+        )
+        savePins()
+    }
 
     private fun loadPins() {
         pins.clear()
         val arr = runCatching { JSONArray(sp.getString("pins", "[]")) }.getOrDefault(JSONArray())
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            pins += Pin(o.getString("url"), o.optString("title"))
+            pins += Pin(o.getString("url"), o.optString("title"), o.optLong("space", 0L))
         }
-        if (!sp.contains("pins")) {
-            pins += listOf(
-                Pin("https://en.wikipedia.org/", "Wikipedia"),
-                Pin("https://www.openstreetmap.org/", "OpenStreetMap"),
-                Pin("https://news.ycombinator.com/", "Hacker News"),
-                Pin("https://github.com/", "GitHub"),
-            )
-            savePins()
+        when {
+            !sp.contains("pins") -> seedPins()
+            // An empty list can be a fresh install whose defaults were never written (or a widget process
+            // that read the file before the first launch). Seed once; after that, respect an empty list.
+            pins.isEmpty() && !sp.getBoolean("pinsSeeded", false) -> {
+                seedPins()
+                sp.edit { putBoolean("pinsSeeded", true) }
+            }
+            pins.isNotEmpty() -> sp.edit { putBoolean("pinsSeeded", true) }
         }
     }
 
     private fun savePins() {
         val arr = JSONArray()
-        pins.forEach { arr.put(JSONObject().put("url", it.url).put("title", it.title)) }
+        pins.forEach { arr.put(JSONObject().put("url", it.url).put("title", it.title).put("space", it.space)) }
         sp.edit { putString("pins", arr.toString()) }
+        dev.vis.ark.widget.PinsWidgetProvider.updateAll(appCtx)
+    }
+
+    /** URLs chosen for the pins widget; empty means “all pins”. */
+    fun widgetPinList(): List<String> = runCatching {
+        val a = JSONArray(widgetPinUrls.ifBlank { "[]" })
+        (0 until a.length()).map { a.getString(it) }
+    }.getOrDefault(emptyList())
+
+    fun setWidgetPins(urls: List<String>) {
+        widgetPinUrls = JSONArray(urls).toString()
+        dev.vis.ark.widget.PinsWidgetProvider.updateAll(appCtx)
     }
 
     fun isPinned(url: String) = pins.any { sameUrl(it.url, url) }
-    fun togglePin(url: String, title: String): Boolean {
-        val existing = pins.firstOrNull { sameUrl(it.url, url) }
+    fun togglePin(url: String, title: String, space: Long = activeSpace): Boolean {
+        val existing = pins.firstOrNull { sameUrl(it.url, url) && it.space == space }
         return if (existing != null) {
-            pins.remove(existing); savePins(); false
+            pins.remove(existing); savePins(); pinsDirty = true; false
         } else {
-            pins.add(Pin(url, title.ifBlank { url })); savePins(); true
+            pins.add(Pin(url, title.ifBlank { url }, space)); savePins(); pinsDirty = true; true
         }
     }
 
-    fun removePin(pin: Pin) { pins.remove(pin); savePins() }
+    fun removePin(pin: Pin) { pins.remove(pin); savePins(); pinsDirty = true }
+
+    /** Global pins only: spaces are local and never uploaded. */
+    fun globalPins(): List<Pin> = pins.filter { it.space == 0L }
+
+    fun setGlobalPins(list: List<Pin>) {
+        val local = pins.filter { it.space != 0L }
+        pins.clear(); pins.addAll(list.map { it.copy(space = 0L) }); pins.addAll(local); savePins()
+    }
+
+    /** Replaces the pins from a sync pull, without marking them dirty (they came from the server). */
+    fun setPins(list: List<Pin>) {
+        pins.clear(); pins.addAll(list); savePins()
+    }
+
+    fun samePinUrl(a: String, b: String) = sameUrl(a, b)
 
     private fun sameUrl(a: String, b: String) = a.trimEnd('/') == b.trimEnd('/')
 

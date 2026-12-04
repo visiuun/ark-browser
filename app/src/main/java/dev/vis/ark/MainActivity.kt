@@ -39,18 +39,29 @@ import java.io.File
 class MainActivity : ComponentActivity(), Host {
     companion object {
         const val ACTION_WEB_NOTIFICATION = "dev.vis.ark.WEB_NOTIFICATION"
+        const val ACTION_OPEN_DOWNLOADS = "dev.vis.ark.OPEN_DOWNLOADS"
+        const val ACTION_WIDGET_SEARCH = "dev.vis.ark.WIDGET_SEARCH"
+        const val ACTION_WIDGET_VOICE = "dev.vis.ark.WIDGET_VOICE"
+        const val ACTION_WIDGET_PRIVATE = "dev.vis.ark.WIDGET_PRIVATE"
         var snack by mutableStateOf<Snack?>(null)
         /** Text to pre-fill into a freshly opened search sheet (from share / process text). */
         var pendingSearch by mutableStateOf<String?>(null)
+        /** Open the search sheet and start voice input once it is up (search widget mic). */
+        var pendingVoice by mutableStateOf(false)
         var inPip by mutableStateOf(false)
         /** Set when the "update available" notification is tapped: Root opens Settings. */
         var pendingUpdate by mutableStateOf(false)
+        /** Set when a download notification is tapped: Root opens Downloads. */
+        var pendingDownloads by mutableStateOf(false)
         /** App lock: true while Ark is covered and waiting for a fingerprint, face or screen-lock check. */
         var locked by mutableStateOf(false)
         /** Bumped each time another app hands Ark a link or text to open: Root clears any sheet covering the new tab. */
         var openedFromIntent by mutableStateOf(0)
         /** Ark was started to open a link (not from the launcher), so it shouldn't open into the empty search sheet. */
         var launchedWithLink = false
+        /** True on the first activity of a fresh process: the one launch where "When Ark starts" applies. */
+        var coldStart = false
+        private var activityCreated = false
 
         private val LINK_ACTIONS = setOf(Intent.ACTION_VIEW, Intent.ACTION_WEB_SEARCH, Intent.ACTION_SEARCH, Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT)
     }
@@ -125,6 +136,8 @@ class MainActivity : ComponentActivity(), Host {
         Perf.mark("onCreate")
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        coldStart = !activityCreated
+        activityCreated = true
         // All four are already up when the process was started normally (ArkApp); these are no-ops then.
         Prefs.init(this)
         HistoryStore.init(this)
@@ -132,6 +145,7 @@ class MainActivity : ComponentActivity(), Host {
         Engine.init(this)
         Perf.mark("engine")
         Notifier.ensureChannels(this)
+        Notifier.cleanupStaleDownloads(this)
         Engine.runtime.webNotificationDelegate = Notifier
         Engine.runtime.activityDelegate = org.mozilla.geckoview.GeckoRuntime.ActivityDelegate { pi ->
             val r = org.mozilla.geckoview.GeckoResult<Intent>()
@@ -271,6 +285,10 @@ class MainActivity : ComponentActivity(), Host {
             Intent.ACTION_PROCESS_TEXT -> i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.let { Browser.open(it, inNewTab = true) }
             Intent.ACTION_ASSIST -> pendingSearch = ""
             ACTION_WEB_NOTIFICATION -> Notifier.click(i.getStringExtra("tag"))
+            ACTION_OPEN_DOWNLOADS -> pendingDownloads = true
+            ACTION_WIDGET_SEARCH -> pendingSearch = ""
+            ACTION_WIDGET_VOICE -> { pendingSearch = ""; pendingVoice = true }
+            ACTION_WIDGET_PRIVATE -> pendingSearch = "\u0000private"
             dev.vis.ark.update.Updater.ACTION_SHOW -> pendingUpdate = true
             "dev.vis.ark.NEW_TAB" -> pendingSearch = ""
             "dev.vis.ark.NEW_PRIVATE" -> pendingSearch = "\u0000private"

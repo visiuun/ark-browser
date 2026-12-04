@@ -65,6 +65,8 @@ class Tab(
     /** The "tap what to hide" picker is up on the page. */
     var picking by mutableStateOf(false)
     var lastUsed = System.currentTimeMillis()
+    /** Local space this tab belongs to; 0 = no space. Never synced. */
+    var space by mutableStateOf(0L)
 
     /**
      * The page has reported a real address since its session was created. Until then Gecko's own empty first

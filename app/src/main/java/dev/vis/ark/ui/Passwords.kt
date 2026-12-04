@@ -249,7 +249,7 @@ private fun <T> PickList(title: String, icon: String, items: List<T>, label: (T)
 fun LoginBar(req: Req.LoginSelect, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHigh, shadowElevation = 6.dp,
+        shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerHigh, shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {

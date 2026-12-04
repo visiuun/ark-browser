@@ -51,7 +51,7 @@ fun updatePending(): Boolean =
 fun UpdateCard(onOpenPage: (String) -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val rel = Updater.latest.value ?: return
-    Surface(shape = RoundedCornerShape(32.dp), color = cs.secondaryContainer, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(arkCorner(32.dp)), color = cs.secondaryContainer, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(cs.secondary), contentAlignment = Alignment.Center) {

@@ -12,9 +12,16 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import dev.vis.ark.data.Prefs
 
@@ -45,6 +52,41 @@ private fun ColorScheme.oled() = copy(
     surfaceContainerHigh = Color(0xFF161616), surfaceContainerHighest = Color(0xFF1F1F1F), surfaceBright = Color(0xFF262626),
     surfaceVariant = Color(0xFF1A1A1A),
 )
+
+/** Theme studio accents. Index 0 means “Ark rose”, the built-in look. */
+val ThemeAccents = listOf(
+    Color(0xFF8E3F63), Color(0xFF2F6B5F), Color(0xFF3D5A96), Color(0xFF8A5A2B),
+    Color(0xFF6B4E8E), Color(0xFF2F7D6E), Color(0xFF9A4A3C), Color(0xFF4D6B2F),
+)
+
+fun arkAccent(index: Int): Color? = ThemeAccents.getOrNull(index - 1)
+
+fun arkCustomAccent(): Color? = if (Prefs.accentCustom == 0L) null else runCatching { Color(Prefs.accentCustom.toInt()) }.getOrNull()
+
+private fun accentNow(): Color? = if (Prefs.accentColor == -1) arkCustomAccent() else arkAccent(Prefs.accentColor)
+
+/** Corner roundness slider: every card, sheet and pill follows it. */
+fun arkCorner(dp: Dp): Dp = dp * Prefs.cornerScale.coerceIn(0.4f, 1.6f)
+
+private fun Color.mix(other: Color, t: Float) = copy(alpha = t.coerceIn(0f, 1f)).compositeOver(other)
+
+private fun ColorScheme.withAccent(accent: Color, dark: Boolean): ColorScheme {
+    val primary = if (dark) accent.mix(Color.White, 0.28f) else accent
+    val onPrimary = if (primary.luminance() > 0.5f) Color(0xFF1A1114) else Color.White
+    val container = if (dark) accent.mix(Color.Black, 0.55f) else accent.mix(Color.White, 0.82f)
+    val onContainer = if (container.luminance() > 0.5f) Color(0xFF1A1114) else Color.White
+    val secondaryContainer = if (dark) accent.mix(surface, 0.32f) else accent.mix(Color.White, 0.88f)
+    val onSecondaryContainer = if (secondaryContainer.luminance() > 0.5f) Color(0xFF1A1114) else Color.White
+    return copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = container,
+        onPrimaryContainer = onContainer,
+        secondaryContainer = secondaryContainer,
+        onSecondaryContainer = onSecondaryContainer,
+        tertiary = if (dark) accent.mix(Color.White, 0.42f) else accent.mix(Color.Black, 0.25f),
+    )
+}
 
 @Composable
 fun isAppDark(): Boolean = when {
@@ -80,11 +122,25 @@ fun ArkTheme(content: @Composable () -> Unit) {
         dark -> ArkDark
         else -> ArkLight
     }
+    accentNow()?.let { scheme = scheme.withAccent(it, dark) }
     if (dark && Prefs.oled) scheme = scheme.oled()
-    MaterialExpressiveTheme(
-        colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
-        typography = ArkType,
-        content = content,
-    )
+    // Ark's own text and layout scale independently of the system: text size moves fontScale, display size
+    // moves density (padding, bars, cards). Website text is Gecko's, and still follows page zoom.
+    val base = LocalDensity.current
+    val textScale = Prefs.uiTextScale.coerceIn(0.8f, 1.5f)
+    val displayScale = Prefs.uiScale.coerceIn(0.85f, 1.15f)
+    val scaled = remember(base, textScale, displayScale) {
+        Density(
+            density = base.density * displayScale,
+            fontScale = (base.fontScale * textScale).coerceAtMost(2f),
+        )
+    }
+    CompositionLocalProvider(LocalDensity provides scaled) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = ArkType,
+            content = content,
+        )
+    }
 }
