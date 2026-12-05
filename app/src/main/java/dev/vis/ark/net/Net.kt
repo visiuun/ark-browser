@@ -1,5 +1,6 @@
 package dev.vis.ark.net
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.text.Html
 import android.util.LruCache
@@ -247,6 +248,18 @@ object Net {
     }
 
     fun cachedImage(url: String): ImageBitmap? = images.get(url)
+
+    /** Cached favicon as a bitmap, for RemoteViews widgets that cannot read app-private files. */
+    fun cachedIconBitmap(url: String): Bitmap? {
+        val f = diskFile(url, ".img") ?: return null
+        if (!f.exists()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeFile(f.path, bounds) }
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 96 || bounds.outHeight / (sample * 2) >= 96) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return runCatching { BitmapFactory.decodeFile(f.path, opts) }.getOrNull()
+    }
 
     suspend fun image(url: String): ImageBitmap? {
         images.get(url)?.let { return it }

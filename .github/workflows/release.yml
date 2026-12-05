@@ -1,0 +1,76 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - '[0-9]*'
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # ubuntu-latest already ships the Android SDK with accepted licenses; setup-android@v3
+      # currently fails on `sdkmanager tools`. Gradle installs any missing platform itself.
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      # With keystore secrets: a signed release APK. Without them: a signed debug APK, so the
+      # release asset is always installable. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS,
+      # ANDROID_KEYSTORE_PASSWORD (and, when the key password differs, ANDROID_KEY_PASSWORD).
+      - name: Configure signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No signing keystore configured; building a debug APK."
+            echo "BUILD_TASK=assembleArm64Debug" >> "$GITHUB_ENV"
+            echo "APK_PATH=app/build/outputs/apk/arm64/debug/app-arm64-debug.apk" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          mkdir -p "$HOME/.ark-signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$HOME/.ark-signing/ark.jks"
+          printf 'new.store=%s\nnew.alias=%s\nnew.pass=%s\n' \
+            "$HOME/.ark-signing/ark.jks" "$KEY_ALIAS" "${KEY_PASSWORD:-$STORE_PASSWORD}" \
+            > "$HOME/.ark-signing/signing.properties"
+          echo "BUILD_TASK=assembleArm64Release" >> "$GITHUB_ENV"
+          echo "APK_PATH=app/build/outputs/apk/arm64/release/app-arm64-release.apk" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          ./gradlew --no-daemon "$BUILD_TASK"
+          cp "$APK_PATH" "ark-${GITHUB_REF_NAME}-arm64.apk"
+          ls -l "ark-${GITHUB_REF_NAME}-arm64.apk"
+
+      - name: Write release notes
+        run: |
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release-notes.md 2>/dev/null || true
+          if [ ! -s release-notes.md ]; then echo "Ark $GITHUB_REF_NAME" > release-notes.md; fi
+
+      - name: Draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: Ark ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: ark-*.apk

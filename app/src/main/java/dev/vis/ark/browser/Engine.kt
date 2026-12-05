@@ -284,6 +284,10 @@ object Engine {
         set("network.dns.native_https_query", false)
         set("network.dns.native_https_timeout_android", 2000)
         set("network.trr.strict_native_fallback", false)
+        // HTTP/3 (QUIC), including 0-RTT for sites that already accepted a connection: one round trip less
+        // on repeat visits. Both are safe when a site doesn't support it (Gecko falls back to HTTP/2).
+        set("network.http.http3.enabled", true)
+        set("network.http.http3.enable_0rtt", true)
 
         // Passwords: remember sign-ins, suggest strong passwords on sign-up forms. All off when another app
         // (Bitwarden, 1Password, Proton Pass…) is the password manager, so the two never compete for a field.

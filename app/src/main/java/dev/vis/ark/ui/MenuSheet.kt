@@ -245,7 +245,7 @@ private fun MenuRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(arkCorner(16.dp)))
             .then(
                 when {
                     onClick == null -> Modifier

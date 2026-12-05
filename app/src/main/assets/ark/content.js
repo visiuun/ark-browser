@@ -96,6 +96,17 @@
   };
 
   const extract = () => {
+    // Reading mode is open: read exactly the article it shows, not the page's menus and rails.
+    if (reader) {
+      const body = reader.el.querySelector(".ark-body");
+      const head = reader.el.querySelector(".ark-title");
+      const text = ((head && head.innerText) || "") + "\n" + ((body && body.innerText) || "");
+      port.postMessage({
+        type: "text", text: text.replace(/\n{3,}/g, "\n\n").trim().slice(0, 200000),
+        headings: [], links: 0, lang: document.documentElement.lang || "",
+      });
+      return;
+    }
     const root = pickRoot();
     const clone = root.cloneNode(true);
     clone.querySelectorAll(JUNK).forEach(n => n.remove());
@@ -211,10 +222,12 @@
       vars();
       port.postMessage({ type: "readerSize", size: Math.round(size * 100) });
     };
-    bar.append(button("A−", "Smaller text", () => resize(-0.1)), button("A+", "Larger text", () => resize(0.1)), button("✕", "Close reading mode", closeReader));
+    const listen = button("Listen", "Listen to this article", () => port.postMessage({ type: "readerListen" }));
+    listen.classList.add("ark-listen");
+    bar.append(listen, button("A−", "Smaller text", () => resize(-0.1)), button("A+", "Larger text", () => resize(0.1)), button("✕", "Close reading mode", closeReader));
     el.append(bar, page);
 
-    reader = { el, overflow: document.documentElement.style.overflow };
+    reader = { el, overflow: document.documentElement.style.overflow, listen };
     document.documentElement.style.overflow = "hidden";
     document.documentElement.appendChild(el);
     if (!readerCss) {
@@ -342,6 +355,11 @@
       sent = null; meta(true);
     } else if (m.type === "reader") {
       if (reader) closeReader(); else openReader(m);
+    } else if (m.type === "tts") {
+      if (reader && reader.listen) {
+        reader.listen.textContent = m.on ? "Stop" : "Listen";
+        reader.listen.setAttribute("aria-label", m.on ? "Stop reading aloud" : "Listen to this article");
+      }
     } else if (m.type === "pick") {
       if (picker) stopPicker(); else startPicker(m);
     }

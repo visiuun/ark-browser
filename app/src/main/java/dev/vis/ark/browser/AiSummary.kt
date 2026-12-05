@@ -27,31 +27,57 @@ object AiSummary {
           {"tldr": "one or two sentences with the core point", "points": ["3 to 6 short key points"], "topics": ["2 to 5 short topics"]}
     """.trimIndent()
 
-    suspend fun summarize(title: String, url: String, text: String): Result = withContext(Dispatchers.IO) {
+    suspend fun summarize(title: String, url: String, text: String): Result {
         val page = text.replace(Regex("\\n{3,}"), "\n\n").trim().take(MAX_CHARS)
+        val (content, model) = chat(SYSTEM, "Title: $title\nURL: $url\n\n$page")
+        return parse(content, model)
+    }
+
+    /** One cited answer from several pages ("Browse for me"). */
+    suspend fun browse(query: String, pages: List<Pair<BrowseForMe.Source, String>>): Pair<String, String> {
+        val system = """
+            You are the research assistant inside a mobile browser. Answer the user's question using ONLY the numbered sources.
+            Write one direct answer: two to four sentences first, then three to six short bullet points.
+            End every claim with the source numbers that support it, like [1][3].
+            If the sources disagree, say so. If they do not contain the answer, say that plainly instead of guessing.
+            Write in the same language as the question. Plain text only: no markdown headings, no code fences.
+        """.trimIndent()
+        val sb = StringBuilder()
+        pages.forEachIndexed { i, (src, text) ->
+            val body = if (text.length > 3_500) {
+                runCatching { Summarizer.summarize(text, maxBullets = 5).bullets.joinToString(" ") }
+                    .getOrDefault(text.take(3_500))
+            } else text
+            sb.append("[").append(i + 1).append("] ").append(src.title).append(" — ").append(src.url).append('\n')
+            sb.append(body.take(3_500)).append("\n\n")
+        }
+        return chat(system, "Question: $query\n\nSources:\n$sb")
+    }
+
+    private suspend fun chat(system: String, user: String): Pair<String, String> = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("model", "openai")
             .put("referrer", "ark-browser")
             .put("private", true)
             .put(
                 "messages", JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", SYSTEM))
-                    .put(JSONObject().put("role", "user").put("content", "Title: $title\nURL: $url\n\n$page"))
+                    .put(JSONObject().put("role", "system").put("content", system))
+                    .put(JSONObject().put("role", "user").put("content", user))
             )
         val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = 15_000; readTimeout = 60_000
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("User-Agent", "Ark/${dev.vis.ark.BuildConfig.VERSION_NAME}")
-        }
+        requestMethod = "POST"
+        doOutput = true
+        connectTimeout = 15_000; readTimeout = 60_000
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("User-Agent", "Ark/${dev.vis.ark.BuildConfig.VERSION_NAME}")
+    }
         try {
             conn.outputStream.use { it.write(body.toString().toByteArray()) }
             if (conn.responseCode == 429) error("The free AI service is busy — try again in a few seconds")
             if (conn.responseCode != 200) error("AI service error (HTTP ${conn.responseCode})")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val msg = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-            parse(msg.optString("content"), json.optString("model", "AI"))
+            msg.optString("content") to json.optString("model", "AI")
         } finally {
             conn.disconnect()
         }

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.vis.ark.MainActivity
+import dev.vis.ark.browser.BrowseForMe
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Search
 import dev.vis.ark.data.HistoryEntry
@@ -133,6 +134,15 @@ fun SearchSheetContent(
         onDone()
     }
 
+    // Search widget mic: start voice input once the sheet and its keyboard are up.
+    LaunchedEffect(Unit) {
+        if (MainActivity.pendingVoice) {
+            MainActivity.pendingVoice = false
+            delay(150)
+            activity.voice { go(it) }
+        }
+    }
+
     // ---- Search pill: field · mic · private toggle
     Surface(shape = CircleShape, color = if (private) cs.tertiaryContainer else cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().height(76.dp)) {
         Row(Modifier.padding(start = 28.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +198,7 @@ fun SearchSheetContent(
             items(Prefs.pins, key = { it.url }) { pin ->
                 val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: pin.url
                 Surface(
-                    shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHighest,
+                    shape = RoundedCornerShape(arkCorner(20.dp)), color = cs.surfaceContainerHighest,
                     modifier = Modifier.size(width = 136.dp, height = 84.dp).combinedClickable(
                         onClick = { go(pin.url) },
                         onLongClick = { Prefs.removePin(pin); Browser.host?.snack("Unpinned ${pin.title}") },
@@ -205,6 +215,32 @@ fun SearchSheetContent(
     } else {
         Spacer(Modifier.height(10.dp))
         val openTabs = Browser.tabs.filter { (it.title.contains(q, true) || it.url.contains(q, true)) && it.id != Browser.currentId && it.private == private }.take(3)
+        // Arc-style pill above the suggestions, on the right. Same rules as before: questions only, never
+        // in private mode, and never for an address.
+        if (!private && q.isNotBlank() && !Search.isUrlLike(q)) {
+            Surface(
+                onClick = { BrowseForMe.start(q); onDone() },
+                shape = CircleShape,
+                color = cs.tertiaryContainer,
+                contentColor = cs.onTertiaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MIcon(Sym.Bolt, null, Modifier.size(18.dp), tint = cs.onTertiaryContainer)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Browse for me",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MIcon(Sym.ArrowForward, null, Modifier.size(18.dp), tint = cs.onTertiaryContainer)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         LazyColumn(Modifier.heightIn(max = 380.dp)) {
             if (completing) item {
                 SuggestionRow(Sym.Public, Search.resolve(value.text), "Go to site", onClick = { go(value.text) })
@@ -235,7 +271,7 @@ private fun SuggestionRow(icon: String, title: String, subtitle: String?, onClic
         Modifier.fillMaxWidth().clip24().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(arkCorner(12.dp))), contentAlignment = Alignment.Center) {
             MIcon(icon, null, tint = cs.onSurfaceVariant)
         }
         Spacer(Modifier.width(16.dp))
@@ -248,4 +284,4 @@ private fun SuggestionRow(icon: String, title: String, subtitle: String?, onClic
     }
 }
 
-private fun Modifier.clip24() = this.then(Modifier.clip(RoundedCornerShape(28.dp)))
+private fun Modifier.clip24() = this.then(Modifier.clip(RoundedCornerShape(arkCorner(28.dp))))

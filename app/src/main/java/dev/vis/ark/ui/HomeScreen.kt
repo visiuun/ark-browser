@@ -147,13 +147,14 @@ fun HomeScreen(activity: MainActivity, onSearch: () -> Unit) {
         if (updatePending()) UpdateCard(onOpenPage = { Browser.open(it, inNewTab = true) }, modifier = Modifier.padding(top = 16.dp))
 
         // Pinned sites with expressive shapes
-        if (Prefs.pins.isNotEmpty()) {
-            SectionLabel("Pinned")
+        val shown = Prefs.pinsFor(Prefs.activeSpace)
+        if (shown.isNotEmpty()) {
+            SectionLabel(Prefs.spaces.firstOrNull { it.id == Prefs.activeSpace }?.name?.let { "$it pins" } ?: "Pinned")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 4, modifier = Modifier.fillMaxWidth()) {
-                Prefs.pins.forEachIndexed { i, pin ->
+                shown.forEachIndexed { i, pin ->
                     val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: ""
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).combinedClickable(
+                        Modifier.weight(1f).clip(RoundedCornerShape(arkCorner(20.dp))).combinedClickable(
                             onClick = { Browser.newTab(pin.url) },
                             onLongClick = { Prefs.removePin(pin); Browser.host?.snack("Unpinned ${pin.title}") },
                         ).padding(vertical = 6.dp),
@@ -164,7 +165,7 @@ fun HomeScreen(activity: MainActivity, onSearch: () -> Unit) {
                         Text(pin.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                repeat((4 - Prefs.pins.size % 4) % 4) { Spacer(Modifier.weight(1f)) }
+                repeat((4 - shown.size % 4) % 4) { Spacer(Modifier.weight(1f)) }
             }
         }
 
@@ -182,7 +183,7 @@ fun HomeScreen(activity: MainActivity, onSearch: () -> Unit) {
 }
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(32.dp), content: @Composable () -> Unit) {
+private fun Card(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(arkCorner(32.dp)), content: @Composable () -> Unit) {
     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
 }
 
@@ -302,7 +303,7 @@ private fun WeatherBody(w: Net.Weather) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(w.hours) { h ->
                 Column(
-                    Modifier.clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 10.dp),
+                    Modifier.clip(RoundedCornerShape(arkCorner(20.dp))).background(cs.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(formatTime(h.time, h24, compact = true), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
@@ -330,7 +331,7 @@ private fun WeatherBody(w: Net.Weather) {
 @Composable
 private fun Stat(icon: String, value: String, label: String, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainerHigh).padding(12.dp)) {
+    Column(modifier.clip(RoundedCornerShape(arkCorner(20.dp))).background(cs.surfaceContainerHigh).padding(12.dp)) {
         MIcon(icon, null, Modifier.size(18.dp), tint = cs.primary)
         Text(value, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1)
@@ -389,7 +390,7 @@ private fun WikiCards() {
         SectionLabel("Most read")
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(f.mostRead) { a ->
-                Surface(onClick = { Browser.newTab(a.url) }, shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerLow, modifier = Modifier.width(220.dp)) {
+                Surface(onClick = { Browser.newTab(a.url) }, shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerLow, modifier = Modifier.width(220.dp)) {
                     Column {
                         if (a.image != null) NetImage(a.image, Modifier.fillMaxWidth().height(110.dp))
                         Column(Modifier.padding(14.dp)) {

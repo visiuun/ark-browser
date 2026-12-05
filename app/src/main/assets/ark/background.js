@@ -66,6 +66,7 @@
 #ark-reader td, #ark-reader th { padding: 6px 10px !important; border: 1px solid color-mix(in srgb, var(--ark-fg) 22%, transparent) !important; }
 #ark-reader hr { margin: 2em 0 !important; border: 0 !important; border-top: 1px solid color-mix(in srgb, var(--ark-fg) 22%, transparent) !important; }
 #ark-reader .ark-bar { position: fixed !important; top: 12px !important; right: 12px !important; z-index: 2 !important; display: flex !important; gap: 6px !important; }
+#ark-reader .ark-btn.ark-listen { width: auto !important; padding: 0 16px !important; }
 #ark-reader .ark-btn { display: flex !important; align-items: center !important; justify-content: center !important; width: 48px !important; height: 48px !important;
   border-radius: 24px !important; cursor: pointer !important; user-select: none !important; -moz-user-select: none !important;
   background: color-mix(in srgb, var(--ark-fg) 13%, var(--ark-bg)) !important; color: var(--ark-fg) !important; font: 600 15px/1 system-ui, sans-serif !important; }

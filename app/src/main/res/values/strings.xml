@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_search_hint">Search with Ark</string>
+    <string name="widget_search_description">Search the web with Ark</string>
+    <string name="widget_voice_description">Voice search</string>
+    <string name="widget_private_description">Private search</string>
+    <string name="widget_pins_description">Open your pinned sites in Ark</string>
+    <string name="widget_pins_empty">Pin a site from Ark’s menu to see it here.</string>
+</resources>

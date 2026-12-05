@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
@@ -62,6 +63,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +78,7 @@ import dev.vis.ark.data.HistoryEntry
 import dev.vis.ark.data.HistoryStore
 import dev.vis.ark.data.Prefs
 import dev.vis.ark.net.Net
+import dev.vis.ark.sync.FirefoxSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.mozilla.geckoview.StorageController
@@ -84,7 +88,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Passwords }
+enum class Screen { None, Settings, History, Downloads, Extensions, Passwords, Sync, SyncedTabs }
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -103,25 +107,38 @@ fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Uni
 // ======================================================================= Settings
 
 @Composable
-fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
+fun SettingsScreen(
+    activity: MainActivity,
+    state: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    onBack: () -> Unit,
+    onOpen: (Screen) -> Unit,
+) {
     var engineDialog by remember { mutableStateOf(false) }
     var dohDialog by remember { mutableStateOf(false) }
     var clearDialog by remember { mutableStateOf(false) }
     var fireOnDialog by remember { mutableStateOf(false) }
     var fireproofDialog by remember { mutableStateOf(false) }
     var burnDialog by remember { mutableStateOf(false) }
+    var pinsDialog by remember { mutableStateOf(false) }
+    var studio by remember { mutableStateOf(false) }
+    val widgetSel = remember { mutableStateListOf<String>() }
+    fun openPinsDialog() {
+        widgetSel.clear()
+        widgetSel.addAll(Prefs.widgetPinList())
+        pinsDialog = true
+    }
     val cs = MaterialTheme.colorScheme
     fun apply() = Engine.applySettings()
     LaunchedEffect(Unit) { Engine.refreshExtensions() }
 
     FullScreen("Settings", onBack) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp), modifier = Modifier.navigationBarsPadding()) {
+        LazyColumn(state = state, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp), modifier = Modifier.navigationBarsPadding()) {
             if (updatePending()) {
                 item { UpdateCard(onOpenPage = { Browser.open(it, inNewTab = true); onBack() }) }
                 item { Spacer(Modifier.height(12.dp)) }
             }
             if (activity.isDefaultBrowser) item {
-                Surface(onClick = { activity.openDefaultBrowserSettings() }, shape = RoundedCornerShape(32.dp), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { activity.openDefaultBrowserSettings() }, shape = RoundedCornerShape(arkCorner(32.dp)), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         MIcon(Sym.Check, null, tint = cs.primary)
                         Spacer(Modifier.width(14.dp))
@@ -129,11 +146,11 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
                     }
                 }
             } else item {
-                Surface(onClick = { activity.openDefaultBrowserSettings() }, shape = RoundedCornerShape(32.dp), color = cs.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Surface(onClick = { activity.openDefaultBrowserSettings() }, shape = RoundedCornerShape(arkCorner(32.dp)), color = cs.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                         // The real app icon: its background colour plus the adaptive foreground (72dp visible of 108dp).
                         Box(
-                            Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.res.colorResource(dev.vis.ark.R.color.ic_bg)),
+                            Modifier.size(52.dp).clip(RoundedCornerShape(arkCorner(16.dp))).background(androidx.compose.ui.res.colorResource(dev.vis.ark.R.color.ic_bg)),
                             contentAlignment = Alignment.Center,
                         ) {
                             androidx.compose.foundation.Image(
@@ -152,19 +169,64 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
 
             item { SectionLabel("Appearance") }
             item {
-                ChoiceGroup("Theme", listOf("System", "Light", "Dark"), Prefs.themeMode, index = 0, count = 5) {
+                ChoiceGroup("Theme", listOf("System", "Light", "Dark"), Prefs.themeMode, index = 0, count = 6) {
                     Prefs.themeMode = it; apply()
                 }
             }
-            item { ToggleRow("OLED black", Prefs.oled, 1, 5, "Pure black in dark mode — saves battery on OLED screens") { Prefs.oled = it; apply() } }
+            item { ToggleRow("OLED black", Prefs.oled, 1, 6, "Pure black in dark mode — saves battery on OLED screens") { Prefs.oled = it; apply() } }
             item {
-                ToggleRow("Dynamic color", Prefs.dynamicColor, 2, 5, "Match your wallpaper (Material You)", enabled = Build.VERSION.SDK_INT >= 31) { Prefs.dynamicColor = it }
+                ToggleRow("Dynamic color", Prefs.dynamicColor, 2, 6, "Match your wallpaper (Material You)", enabled = Build.VERSION.SDK_INT >= 31) { Prefs.dynamicColor = it }
             }
-            item { ChoiceGroup("Websites", listOf("Auto", "Light", "Dark"), Prefs.webTheme, index = 3, count = 5) { Prefs.webTheme = it; apply() } }
-            item { ToggleRow("Hide bar while scrolling", Prefs.autoHideBar, 4, 5, "Slides away as you scroll down a page, back when you scroll up") { Prefs.autoHideBar = it } }
+            item { ChoiceGroup("Websites", listOf("Auto", "Light", "Dark"), Prefs.webTheme, index = 3, count = 6) { Prefs.webTheme = it; apply() } }
+            item { ToggleRow("Hide bar while scrolling", Prefs.autoHideBar, 4, 6, "Slides away as you scroll down a page, back when you scroll up") { Prefs.autoHideBar = it } }
+            item { ClickRow("Theme studio", "Accent, corners, bar and wallpaper blend", 5, 6) { studio = true } }
             item {
-                SettingBlock("Text size · ${(Prefs.fontScale * 100).toInt()}%", 0, 1) {
-                    Slider(value = Prefs.fontScale, onValueChange = { Prefs.fontScale = (Math.round(it * 20) / 20f) }, onValueChangeFinished = { apply() }, valueRange = 0.7f..1.8f)
+                SettingBlock("Text size · ${Math.round(Prefs.uiTextScale * 100)}%", 0, 2) {
+                    Slider(
+                        value = Prefs.uiTextScale,
+                        onValueChange = { Prefs.uiTextScale = (Math.round(it * 20) / 20f).coerceIn(0.8f, 1.5f) },
+                        valueRange = 0.8f..1.5f,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Affects Ark's menus, settings and tabs, not website text. Use the menu's Zoom for pages.",
+                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { Prefs.uiTextScale = 1f }) { Text("Reset") }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    // Live preview: everything here is normal Compose text, so it grows and shrinks with the slider.
+                    Surface(shape = RoundedCornerShape(arkCorner(18.dp)), color = cs.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(38.dp).clip(CircleShape).background(cs.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) { Text("Aa", style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer) }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("The quick brown fox", style = MaterialTheme.typography.titleMedium)
+                                Text("Jumps over the lazy dog", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                SettingBlock("Display size · ${Math.round(Prefs.uiScale * 100)}%", 1, 2) {
+                    Slider(
+                        value = Prefs.uiScale,
+                        onValueChange = { Prefs.uiScale = (Math.round(it * 20) / 20f).coerceIn(0.85f, 1.15f) },
+                        valueRange = 0.85f..1.15f,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "Scales the spacing, bars, cards and icons around Ark's text.",
+                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { Prefs.uiScale = 1f }) { Text("Reset") }
+                    }
                 }
             }
 
@@ -268,7 +330,20 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
 
             item { SectionLabel("Tabs & speed") }
             item {
-                ChoiceGroup("Put idle tabs to sleep", listOf("5 min", "30 min", "2 hours", "Never"), Prefs.sleepAfter, index = 0, count = 4) { Prefs.sleepAfter = it; Browser.sleepCheck() }
+                ChoiceGroup("Put idle tabs to sleep", listOf("5 min", "30 min", "2 hours", "Never", "Custom"), Prefs.sleepAfter, index = 0, count = 5) { Prefs.sleepAfter = it; Browser.sleepCheck() }
+            }
+            if (Prefs.sleepAfter == 4) item {
+                SettingBlock("Custom idle time · ${Prefs.sleepCustomMinutes} min", 0, 1) {
+                    Slider(
+                        value = Prefs.sleepCustomMinutes.toFloat(),
+                        onValueChange = { Prefs.sleepCustomMinutes = Math.round(it).coerceIn(1, 240) },
+                        valueRange = 1f..240f,
+                    )
+                    Text(
+                        "A tab goes to sleep after this many minutes without use. Tabs playing media, on a call, private tabs and sites kept awake never sleep.",
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                    )
+                }
             }
             item {
                 SettingBlock("How sleeping works", 1, 4) {
@@ -290,31 +365,60 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
 
             item { SectionLabel("Sites") }
-            item { ToggleRow("JavaScript", Prefs.javascript, 0, 5) { Prefs.javascript = it; apply() } }
-            item { ToggleRow("Always allow zoom", Prefs.forceZoom, 1, 5, "Pinch-zoom even when a site blocks it") { Prefs.forceZoom = it; apply() } }
-            item { ChoiceGroup("Autoplay", listOf("Allow", "No sound", "Block"), Prefs.autoplay, index = 2, count = 5) { Prefs.autoplay = it } }
-            item { ToggleRow("Desktop site by default", Prefs.desktopDefault, 3, 5) { Prefs.desktopDefault = it } }
+            item { ToggleRow("JavaScript", Prefs.javascript, 0, 6) { Prefs.javascript = it; apply() } }
+            item { ToggleRow("Always allow zoom", Prefs.forceZoom, 1, 6, "Pinch-zoom even when a site blocks it") { Prefs.forceZoom = it; apply() } }
+            item { ChoiceGroup("Autoplay", listOf("Allow", "No sound", "Block"), Prefs.autoplay, index = 2, count = 6) { Prefs.autoplay = it } }
+            item { ToggleRow("Desktop site by default", Prefs.desktopDefault, 3, 6) { Prefs.desktopDefault = it } }
             item {
                 ToggleRow(
-                    "Restore tabs on launch", Prefs.restoreTabs && !Prefs.forget, 4, 5,
+                    "Restore tabs on launch", Prefs.restoreTabs && !Prefs.forget, 4, 6,
                     if (Prefs.forget) "Off while Forget everything when closed is on" else null, enabled = !Prefs.forget,
                 ) { Prefs.restoreTabs = it }
+            }
+            item {
+                ChoiceGroup("When Ark starts", listOf("Last tab", "New tab", "Homepage"), Prefs.startupMode, index = 5, count = 6) { Prefs.startupMode = it }
+            }
+            item {
+                Text(
+                    if (Prefs.forget || !Prefs.restoreTabs) "Tabs are not restored, so Last tab opens search instead."
+                    else "Last tab returns to the page you were on. New tab opens search. Homepage opens your configured homepage.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+                )
             }
 
             item { SectionLabel("Your stuff") }
             item {
                 val n = dev.vis.ark.data.Vault.logins.size
-                ClickRow("Passwords, passkeys & autofill", if (n == 0) "Save passwords, cards and addresses · passkeys" else "$n saved ${if (n == 1) "password" else "passwords"} · passkeys · cards · addresses", 0, 4) { onOpen(Screen.Passwords) }
+                ClickRow("Passwords, passkeys & autofill", if (n == 0) "Save passwords, cards and addresses · passkeys" else "$n saved ${if (n == 1) "password" else "passwords"} · passkeys · cards · addresses", 0, 5) { onOpen(Screen.Passwords) }
             }
             item {
                 // Counted off the main thread: a long history made opening Settings stutter.
                 var pages by remember { mutableStateOf<Int?>(null) }
                 val hv = HistoryStore.version.intValue
                 LaunchedEffect(hv) { pages = withContext(Dispatchers.IO) { runCatching { HistoryStore.count() }.getOrDefault(0) } }
-                ClickRow("History", pages?.let { "$it pages" } ?: "Pages you've visited", 1, 4) { onOpen(Screen.History) }
+                ClickRow("History", pages?.let { "$it pages" } ?: "Pages you've visited", 1, 5) { onOpen(Screen.History) }
             }
-            item { ClickRow("Downloads", "${Downloads.all().size} files", 2, 4) { onOpen(Screen.Downloads) } }
-            item { ClickRow("Add-ons", "${Engine.extensions.size} installed · uBlock Origin, Dark Reader…", 3, 4) { onOpen(Screen.Extensions) } }
+            item { ClickRow("Downloads", "${Downloads.all().size} files", 2, 5) { onOpen(Screen.Downloads) } }
+            item { ClickRow("Add-ons", "${Engine.extensions.size} installed · uBlock Origin, Dark Reader…", 3, 5) { onOpen(Screen.Extensions) } }
+            item {
+                val chosen = Prefs.widgetPinList().size
+                ClickRow("Pins widget", if (chosen == 0) "All pins" else "$chosen selected", 4, 5) { openPinsDialog() }
+            }
+
+            item { SectionLabel("Sync") }
+            item {
+                val signed = FirefoxSync.signedIn
+                ClickRow(
+                    "Firefox Sync",
+                    when {
+                        !FirefoxSync.available -> "Not configured in this build"
+                        signed -> "${FirefoxSync.email.ifBlank { Prefs.syncEmail }} · ${syncAgo(FirefoxSync.lastSync)}"
+                        else -> "Sync tabs, pins and passwords with Firefox or Zen"
+                    },
+                    0, 1,
+                ) { onOpen(Screen.Sync) }
+            }
 
             item { SectionLabel("Advanced") }
             item {
@@ -384,7 +488,7 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
                 }
                 if (editing) {
                     OutlinedTextField(
-                        custom, { custom = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                        custom, { custom = it.trim() }, singleLine = true, shape = RoundedCornerShape(arkCorner(16.dp)),
                         label = { Text("Resolver URL") }, isError = showError,
                         supportingText = { Text(if (showError) "Needs a full https:// address" else "e.g. https://dns.example.com/dns-query") },
                         keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = ImeAction.Done),
@@ -419,6 +523,130 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
         },
         dismissButton = { TextButton({ burnDialog = false }) { Text("Cancel") } },
     )
+    if (pinsDialog) AlertDialog(
+        onDismissRequest = { pinsDialog = false },
+        title = { Text("Pins widget") },
+        text = {
+            if (Prefs.pins.isEmpty()) {
+                Text("Pin a site from Ark’s menu first, then choose which pins appear in the widget.")
+            } else {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(Prefs.pins) { pin ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = pin.url in widgetSel,
+                                onCheckedChange = { on -> if (on) widgetSel.add(pin.url) else widgetSel.remove(pin.url) },
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(pin.title.ifBlank { pin.url }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(pin.url, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Leave every box unchecked to show all pins.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton({ Prefs.setWidgetPins(widgetSel.toList()); pinsDialog = false }) { Text("Save") }
+        },
+        dismissButton = { TextButton({ pinsDialog = false }) { Text("Cancel") } },
+    )
+    if (studio) ThemeStudioDialog { studio = false }
+}
+
+@Composable
+private fun ThemeStudioDialog(onDismiss: () -> Unit) {
+    val customNow = arkCustomAccent() ?: Color(0xFF8E3F63)
+    val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(customNow.toArgb(), it) } }
+    var custom by remember { mutableStateOf(Prefs.accentColor == -1) }
+    var hue by remember { mutableStateOf(hsv[0]) }
+    var sat by remember { mutableStateOf(hsv[1]) }
+    var value by remember { mutableStateOf(hsv[2].coerceAtLeast(0.35f)) }
+
+    fun applyCustom() {
+        val c = Color.hsv(hue, sat, value)
+        Prefs.accentCustom = c.toArgb().toLong() and 0xFFFFFFFFL
+        Prefs.accentColor = -1
+        custom = true
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Theme studio") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Text("Accent", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 0..4) AccSwatch(i)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 5..8) AccSwatch(i)
+                    CustomSwatch(custom, customNow) { custom = true; Prefs.accentColor = -1 }
+                }
+                if (custom) {
+                    Spacer(Modifier.height(14.dp))
+                    Text("Hue · ${Math.round(hue)}°", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = hue, onValueChange = { hue = it; applyCustom() }, valueRange = 0f..360f)
+                    Text("Saturation · ${Math.round(sat * 100)}%", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = sat, onValueChange = { sat = it; applyCustom() }, valueRange = 0f..1f)
+                    Text("Brightness · ${Math.round(value * 100)}%", style = MaterialTheme.typography.bodySmall)
+                    Slider(value = value, onValueChange = { value = it; applyCustom() }, valueRange = 0.2f..1f)
+                }
+                Spacer(Modifier.height(16.dp))
+                Text("Corner roundness · ${Math.round(Prefs.cornerScale * 100)}%", style = MaterialTheme.typography.titleSmall)
+                Slider(
+                    value = Prefs.cornerScale,
+                    onValueChange = { Prefs.cornerScale = (Math.round(it * 20) / 20f).coerceIn(0.4f, 1.6f) },
+                    valueRange = 0.4f..1.6f,
+                )
+                Text("Bar opacity · ${Math.round(Prefs.barOpacity * 100)}%", style = MaterialTheme.typography.titleSmall)
+                Slider(
+                    value = Prefs.barOpacity,
+                    onValueChange = { Prefs.barOpacity = (Math.round(it * 20) / 20f).coerceIn(0.45f, 1f) },
+                    valueRange = 0.45f..1f,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        dismissButton = {
+            TextButton(onClick = {
+                Prefs.accentColor = 0; Prefs.accentCustom = 0L; Prefs.cornerScale = 1f; Prefs.barOpacity = 1f
+                custom = false
+            }) { Text("Reset") }
+        },
+    )
+}
+
+@Composable
+private fun CustomSwatch(selected: Boolean, color: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(color).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) MIcon(Sym.Check, "Custom accent selected", Modifier.size(20.dp), tint = Color.White)
+        else Text("＋", style = MaterialTheme.typography.titleMedium, color = Color.White)
+    }
+}
+
+@Composable
+private fun AccSwatch(index: Int) {
+    val selected = Prefs.accentColor == index
+    val color = if (index == 0) MaterialTheme.colorScheme.primary else arkAccent(index) ?: MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(color).clickable { Prefs.accentColor = index },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (index == 0) Text("A", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        else if (selected) MIcon(Sym.Check, "Selected accent", Modifier.size(20.dp), tint = Color.White)
+    }
 }
 
 /** Turning fire mode on: say plainly what will be lost, and let the user keep the sites they're signed in to. */
@@ -588,7 +816,7 @@ private fun TextRow(title: String, value: String, hint: String, index: Int, coun
     var v by remember { mutableStateOf(value) }
     SettingBlock(title, index, count) {
         OutlinedTextField(
-            v, { v = it }, placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            v, { v = it }, placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(arkCorner(16.dp)),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onChange(v.trim()) }),
             trailingIcon = { if (v.trim() != value) TextButton({ onChange(v.trim()) }) { Text("Save") } },
@@ -678,25 +906,24 @@ fun HistoryScreen(onBack: () -> Unit) {
 fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val list = Downloads.all()
+    val active = Downloads.active.values.sortedBy { it.startedAt }
+    val failed = Downloads.failed.toList()
     FullScreen("Downloads", onBack, actions = { IconButton(onClick = { activity.openDownloadsFolder() }) { MIcon(Sym.FolderOpen, "Open folder") } }) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), modifier = Modifier.navigationBarsPadding()) {
-            val active = Downloads.active.entries.toList()
             if (active.isNotEmpty()) {
                 item { SectionLabel("In progress") }
-                items(active, key = { "a" + it.key }) { (_, v) ->
-                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                        Column(Modifier.padding(18.dp)) {
-                            Text(v.first, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(10.dp))
-                            if (v.second < 0) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                            else LinearWavyProgressIndicator(progress = { v.second }, modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                }
+                items(active, key = { "a" + it.id }) { task -> DownloadTaskCard(activity, task, Modifier.animateItem()) }
+            }
+            if (failed.isNotEmpty()) {
+                item { SectionLabel("Failed") }
+                items(failed, key = { "f" + it.id }) { task -> FailedDownloadCard(activity, task, Modifier.animateItem()) }
             }
             if (list.isNotEmpty()) item { SectionLabel("Files") }
             itemsIndexed(list, key = { _, d -> d.id }) { i, d ->
-                Surface(onClick = { Downloads.open(activity, d) }, shape = segmentShape(i, list.size), color = cs.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                Surface(
+                    onClick = { Downloads.open(activity, d) }, shape = segmentShape(i, list.size), color = cs.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).animateItem(),
+                ) {
                     Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(cs.secondaryContainer), contentAlignment = Alignment.Center) {
                             MIcon(Sym.Description, null, tint = cs.onSecondaryContainer)
@@ -705,7 +932,7 @@ fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${android.text.format.Formatter.formatShortFileSize(activity, d.size)} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(d.time))}",
+                                "${Downloads.formatBytes(activity, d.size)} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(d.time))}",
                                 style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                             )
                         }
@@ -713,8 +940,78 @@ fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
                     }
                 }
             }
-            if (list.isEmpty() && active.isEmpty()) item {
+            if (list.isEmpty() && active.isEmpty() && failed.isEmpty()) item {
                 Text("Downloads you start in Ark show up here. Files are saved to your phone's Downloads folder.", color = cs.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DownloadTaskCard(activity: MainActivity, task: Downloads.Task, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val host = remember(task.source) { runCatching { android.net.Uri.parse(task.source).host }.getOrNull()?.removePrefix("www.") ?: "" }
+    Surface(shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerHigh, modifier = modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Column(Modifier.padding(18.dp)) {
+            val isPaused = task.state == Downloads.State.PAUSED
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(cs.secondaryContainer), contentAlignment = Alignment.Center) {
+                    MIcon(if (isPaused) Sym.Refresh else Sym.Download, null, tint = cs.onSecondaryContainer)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(task.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (host.isNotBlank()) Text(host, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            val pct = task.percent
+            if (pct == null) {
+                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                LinearWavyProgressIndicator(
+                    progress = { pct / 100f },
+                    modifier = Modifier.fillMaxWidth().semantics { progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(pct / 100f, 0f..1f) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text((if (isPaused) "Paused · " else "") + Downloads.progressText(activity, task), style = MaterialTheme.typography.bodySmall)
+            val speed = if (isPaused) "" else Downloads.speedText(activity, task)
+            if (speed.isNotBlank()) Text(speed, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (isPaused && task.error != null) {
+                Text(task.error, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { if (isPaused) Downloads.resume(activity, task.id) else Downloads.pause(activity, task.id) }) {
+                    Text(if (isPaused) "Resume" else "Pause")
+                }
+                TextButton(onClick = { Downloads.cancel(activity, task.id) }) { Text("Cancel") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailedDownloadCard(activity: MainActivity, task: Downloads.Task, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerHigh, modifier = modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Column(Modifier.padding(start = 18.dp, end = 10.dp, top = 18.dp, bottom = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(cs.errorContainer), contentAlignment = Alignment.Center) {
+                    MIcon(Sym.Close, null, tint = cs.onErrorContainer)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(task.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(task.error ?: "Download failed", style = MaterialTheme.typography.bodySmall, color = cs.error)
+                    if (task.outUri != null || task.filePath != null) {
+                        Text("Partial file kept · Retry continues it", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (task.canRetry) TextButton(onClick = { Downloads.retry(activity, task.id, task.source) }) { Text("Retry") }
+                TextButton(onClick = { Downloads.dismissFailed(activity, task.id) }) { Text("Remove") }
             }
         }
     }
@@ -791,6 +1088,181 @@ fun ExtensionsScreen(onBack: () -> Unit) {
             item {
                 FilledTonalButton(onClick = { Browser.newTab("https://addons.mozilla.org/android/"); onBack() }, modifier = Modifier.padding(top = 16.dp)) {
                     Text("Browse all add-ons")
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- Firefox Sync
+
+private fun syncAgo(ms: Long): String {
+    if (ms <= 0L) return "never synced"
+    val d = System.currentTimeMillis() - ms
+    return when {
+        d < 60_000 -> "synced just now"
+        d < 3_600_000 -> "synced ${d / 60_000} min ago"
+        d < 86_400_000 -> "synced ${d / 3_600_000} h ago"
+        else -> "synced ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))}"
+    }
+}
+
+@Composable
+fun SyncScreen(activity: MainActivity, onBack: () -> Unit, onClose: () -> Unit, onOpenTabs: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { FirefoxSync.init(ctx) }
+    val cs = MaterialTheme.colorScheme
+    var signOut by remember { mutableStateOf(false) }
+
+    FullScreen("Firefox Sync", onBack) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp),
+            modifier = Modifier.navigationBarsPadding(),
+        ) {
+            item {
+                Surface(shape = RoundedCornerShape(arkCorner(28.dp)), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            if (FirefoxSync.signedIn) "Connected to Mozilla" else "Sync with Firefox or Zen",
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            when {
+                                !FirefoxSync.available -> "This build has no Mozilla OAuth client, so Sync is hidden."
+                                FirefoxSync.signedIn -> "${FirefoxSync.email.ifBlank { Prefs.syncEmail }} · ${syncAgo(FirefoxSync.lastSync)}"
+                                else -> "One account, end-to-end encrypted. Sign in with the same Mozilla account your desktop Firefox or Zen uses."
+                            },
+                            style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant,
+                        )
+                        if (FirefoxSync.syncing) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        FirefoxSync.lastError?.let {
+                            Spacer(Modifier.height(10.dp))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                        }
+                    }
+                }
+            }
+
+            if (!FirefoxSync.available) return@LazyColumn
+
+            if (!FirefoxSync.signedIn) {
+                item { Spacer(Modifier.height(12.dp)) }
+                item {
+                    Text(
+                        "Ark talks to the same Firefox Sync servers as Firefox and Zen, using Mozilla's own protocol. " +
+                            "Records are encrypted on this device; Mozilla stores only ciphertext. Sign-in opens accounts.firefox.com in a tab.",
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+                item {
+                    FilledTonalButton(
+                        onClick = { FirefoxSync.signIn(); onClose() },
+                        enabled = !FirefoxSync.syncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Sign in with Mozilla") }
+                }
+            } else {
+                item { Spacer(Modifier.height(12.dp)) }
+                item {
+                    FilledTonalButton(
+                        onClick = { FirefoxSync.syncNow() },
+                        enabled = !FirefoxSync.syncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (FirefoxSync.syncing) "Syncing…" else "Sync now") }
+                }
+                item { Spacer(Modifier.height(6.dp)) }
+                item {
+                    TextButton(onClick = { onOpenTabs() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Tabs from your other devices")
+                    }
+                }
+
+                item { SectionLabel("What syncs") }
+                val enabled = Prefs.syncEngines.split(',').filter { it.isNotBlank() }.toSet()
+                fun setEngine(engine: String, on: Boolean) {
+                    val next = enabled.toMutableSet()
+                    if (on) next += engine else next -= engine
+                    Prefs.syncEngines = listOf("tabs", "bookmarks", "passwords")
+                        .filter { it in next }.joinToString(",")
+                }
+                item { ToggleRow("Open tabs", "tabs" in enabled, 0, 3, "Sleeping tabs are shared as inactive") { setEngine("tabs", it) } }
+                item { ToggleRow("Pins", "bookmarks" in enabled, 1, 3, "Stored as the “Ark Pins” bookmark folder in Firefox and Zen") { setEngine("bookmarks", it) } }
+                item { ToggleRow("Passwords", "passwords" in enabled, 2, 3, "The same encrypted password store Firefox uses") { setEngine("passwords", it) } }
+
+                item { Spacer(Modifier.height(16.dp)) }
+                item { TextButton(onClick = { signOut = true }, modifier = Modifier.fillMaxWidth()) { Text("Sign out", color = cs.error) } }
+            }
+
+            item { Spacer(Modifier.height(20.dp)) }
+            item {
+                Text(
+                    "Ark does not run a sync server and never sees your data in plain text. " +
+                        "Private tabs and Fire-mode data are never uploaded.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+
+    if (signOut) AlertDialog(
+        onDismissRequest = { signOut = false },
+        title = { Text("Sign out of Firefox Sync?") },
+        text = { Text("Ark disconnects from your Mozilla account. Local tabs, pins and passwords stay on this phone.") },
+        confirmButton = {
+            TextButton(onClick = { signOut = false; FirefoxSync.signOut() }) { Text("Sign out") }
+        },
+        dismissButton = { TextButton(onClick = { signOut = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun SyncedTabsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    LaunchedEffect(Unit) { FirefoxSync.loadDevices() }
+    FullScreen("Other devices", onBack) {
+        val devices = FirefoxSync.devices
+        if (devices.isEmpty()) {
+            Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(40.dp))
+                Text("No tabs from other devices yet", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Open Firefox or Zen on desktop with the same Mozilla account, then tap Sync now here.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp),
+                modifier = Modifier.navigationBarsPadding(),
+            ) {
+                devices.forEach { d ->
+                    item(key = "h-${d.id}") {
+                        SectionLabel("${d.name} · ${d.tabs.size} ${if (d.tabs.size == 1) "tab" else "tabs"}")
+                    }
+                    items(d.tabs) { t ->
+                        Surface(
+                            onClick = { onOpen(t.url) },
+                            shape = RoundedCornerShape(arkCorner(20.dp)),
+                            color = cs.surfaceContainerHighest,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                        ) {
+                            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                                Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    t.url.substringAfter("://").substringBefore('/') + if (t.inactive) " · sleeping" else "",
+                                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

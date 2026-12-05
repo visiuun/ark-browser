@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FF191114</color>
+    <color name="widget_text">#FFEFDFE2</color>
+    <color name="widget_muted">#FFD5C2C6</color>
+    <color name="widget_pin_bg">#FF514347</color>
+    <color name="widget_pin_text">#FFFFD8E6</color>
+</resources>

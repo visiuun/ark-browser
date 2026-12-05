@@ -24,6 +24,9 @@ class ArkApp : Application() {
         // Start the engine here, before Android has even created the activity: Gecko loads its libraries on
         // its own thread while the window is being set up, instead of after it.
         Prefs.init(this)
+        // Restore interrupted downloads and unresolved failures before any UI or notification action can run.
+        dev.vis.ark.browser.Downloads.init(this)
+        if (Prefs.syncEnabled) dev.vis.ark.sync.FirefoxSync.init(this)
         HistoryStore.init(this)
         Net.init(this)
         runCatching { Engine.init(this) }

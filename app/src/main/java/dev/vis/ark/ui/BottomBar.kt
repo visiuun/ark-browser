@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
@@ -54,6 +55,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import dev.vis.ark.browser.Tab
+import dev.vis.ark.data.Prefs
 import kotlin.math.abs
 
 @Composable
@@ -71,7 +73,11 @@ fun BottomBar(
 ) {
     val cs = MaterialTheme.colorScheme
     val private = tab?.private == true
-    val bg by animateColorAsState(if (private) cs.tertiaryContainer else cs.surfaceContainer, label = "bar")
+    val solid = if (private) cs.tertiaryContainer else cs.surfaceContainer
+    // Below 100% the bar shows the accent tint through it (the page sits behind a solid window here,
+    // so blending toward the accent is what makes the slider visible and useful).
+    val target = solid.copy(alpha = Prefs.barOpacity.coerceIn(0.45f, 1f)).compositeOver(cs.primaryContainer)
+    val bg by animateColorAsState(target, label = "bar")
     Column(
         Modifier
             .fillMaxWidth()

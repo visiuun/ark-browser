@@ -136,7 +136,7 @@ fun ArcSheet(
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(
-                shape = RoundedCornerShape(topStart = 48.dp, topEnd = 48.dp),
+                shape = RoundedCornerShape(topStart = arkCorner(48.dp), topEnd = arkCorner(48.dp)),
                 color = color,
                 modifier = Modifier
                     .widthIn(max = 640.dp)
@@ -305,7 +305,7 @@ class SegmentScope
 
 @Composable
 fun segmentShape(index: Int, count: Int): Shape {
-    val big = 28.dp; val small = 8.dp
+    val big = arkCorner(28.dp); val small = arkCorner(8.dp)
     return RoundedCornerShape(
         topStart = if (index == 0) big else small, topEnd = if (index == 0) big else small,
         bottomStart = if (index == count - 1) big else small, bottomEnd = if (index == count - 1) big else small,
