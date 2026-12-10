@@ -27,7 +27,9 @@ object AiSummary {
     """.trimIndent()
 
     suspend fun summarize(title: String, url: String, text: String): Result {
-        val page = text.replace(Regex("\n{3,}"), "\n\n").trim().take(MAX_CHARS)
+        // Within what the AI service accepts in one request (the free one stops at 16,000 characters in all).
+        val room = minOf(MAX_CHARS, Ai.promptChars - SYSTEM.length - title.length - url.length - 20).coerceAtLeast(1_000)
+        val page = text.replace(Regex("\n{3,}"), "\n\n").trim().take(room)
         val r = Ai.chat(SYSTEM, "Title: $title\nURL: $url\n\n$page")
         return parse(r.text, Ai.label(r.model))
     }

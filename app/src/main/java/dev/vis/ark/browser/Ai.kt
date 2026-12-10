@@ -48,11 +48,21 @@ object Ai {
     /** One request: a system prompt, one user message, the model's text back. Call off the main thread. */
     suspend fun chat(system: String, user: String, maxTokens: Int = 1800): Reply = withContext(Dispatchers.IO) {
         if (!ready()) error("Set up your AI provider in Settings › AI")
+        // Last line of defence for the free service's size cap: cut the end of the user message rather than fail.
+        val msg = if (isFree && system.length + user.length > FREE_PROMPT_CHARS) user.take((FREE_PROMPT_CHARS - system.length).coerceAtLeast(1_000)) else user
         when (provider.id) {
-            "anthropic" -> anthropic(system, user, maxTokens)
-            else -> openAiStyle(system, user, maxTokens)
+            "anthropic" -> anthropic(system, msg, maxTokens)
+            else -> openAiStyle(system, msg, maxTokens)
         }
     }
+
+    /**
+     * How much text one request may carry, system prompt included. Pollinations' free API rejects anything
+     * over 16,000 characters (HTTP 413, counting the whole request), so stay well under it; your own provider
+     * gets more room.
+     */
+    const val FREE_PROMPT_CHARS = 13_500
+    val promptChars: Int get() = if (isFree) FREE_PROMPT_CHARS else 30_000
 
     private fun base(): String = when (provider.id) {
         "pollinations" -> "https://text.pollinations.ai/openai"

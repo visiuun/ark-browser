@@ -52,7 +52,10 @@ class BrowseForMe(val query: String) {
             if (read.isEmpty()) error("None of the pages could be read")
             kotlin.coroutines.coroutineContext.ensureActive()
             step.value = "Writing the answer…"
-            val per = (MAX_CHARS / read.size).coerceAtMost(6_000)
+            // Split what the AI service accepts between the pages, after the instructions and each page's
+            // "[n] title (url)" line.
+            val overhead = SYSTEM.length + query.length + 20 + read.sumOf { it.title.length + it.url.length + 12 }
+            val per = ((Ai.promptChars - overhead) / read.size).coerceIn(500, 6_000)
             val prompt = buildString {
                 append("Question: ").append(query).append("\n\n")
                 read.forEach { s -> append("[").append(s.n).append("] ").append(s.title).append(" (").append(s.url).append(")\n").append(s.text.take(per)).append("\n\n") }
@@ -69,7 +72,6 @@ class BrowseForMe(val query: String) {
 
     companion object {
         private const val MAX_PAGES = 5
-        private const val MAX_CHARS = 18_000
         private const val UA = "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
 
         private val SYSTEM = """
