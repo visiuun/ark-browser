@@ -35,7 +35,7 @@ class BrowseForMe(val query: String) {
     suspend fun run() {
         sources.clear(); answer.value = null; error.value = null; step.value = "Searching the web…"
         try {
-            val results = withContext(Dispatchers.IO) { search(query) }.take(MAX_PAGES)
+            val results = search(query).take(MAX_PAGES)
             if (results.isEmpty()) error("Nothing came up for that search")
             results.forEachIndexed { i, (u, t) -> sources += Source(i + 1, u, t) }
             step.value = "Reading ${sources.size} pages…"
@@ -81,9 +81,24 @@ class BrowseForMe(val query: String) {
             - Answer in the language of the question.
         """.trimIndent()
 
-        /** DuckDuckGo's plain HTML results: (url, title) pairs, ads skipped. */
-        internal fun search(q: String): List<Pair<String, String>> {
-            val html = get("https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(q, "UTF-8"))
+        /**
+         * The top results as (url, title) pairs. DuckDuckGo's plain HTML page first, fetched through Gecko
+         * ([GeckoFetch]): quick, but DuckDuckGo often answers automated requests with a bot check instead. Then
+         * the results page of Startpage (Google's results) and of DuckDuckGo itself, each loaded in a hidden tab
+         * ([HiddenSerp]), where the engine's "are you a browser?" check passes the way it does for any tab.
+         * (Bing was tried too: it answers anything but a full browser with results for one word of the query.)
+         */
+        internal suspend fun search(q: String): List<Pair<String, String>> {
+            val enc = URLEncoder.encode(q, "UTF-8")
+            val ddg = "https://html.duckduckgo.com/html/?q=$enc"
+            GeckoFetch.get(ddg, timeoutMs = 8_000)?.let { p -> ddgResults(p.text).takeIf { it.isNotEmpty() }?.let { return it } }
+            HiddenSerp.links("https://www.startpage.com/do/search?q=$enc", timeoutMs = 10_000).takeIf { it.isNotEmpty() }?.let { return it }
+            HiddenSerp.links("https://duckduckgo.com/?q=$enc", timeoutMs = 8_000).takeIf { it.isNotEmpty() }?.let { return it }
+            return withContext(Dispatchers.IO) { runCatching { ddgResults(get(ddg)) }.getOrDefault(emptyList()) }
+        }
+
+        /** DuckDuckGo's plain HTML results, ads skipped. */
+        private fun ddgResults(html: String): List<Pair<String, String>> {
             val link = Regex("""<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL)
             return link.findAll(html).mapNotNull { m ->
                 var href = m.groupValues[1].replace("&amp;", "&")
@@ -95,8 +110,9 @@ class BrowseForMe(val query: String) {
         }
 
         /** The readable text of a page: paragraphs, headings and list items, scripts and navigation removed. */
-        internal fun pageText(url: String): String {
-            var html = get(url)
+        internal suspend fun pageText(url: String): String {
+            var html = GeckoFetch.get(url, timeoutMs = 10_000)?.takeIf { it.status in 200..299 }?.text
+                ?: withContext(Dispatchers.IO) { get(url) }
             html = html.replace(Regex("""<(script|style|noscript|svg|nav|header|footer|aside|form)\b.*?</\1>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), " ")
             val parts = Regex("""<(p|h[1-4]|li|blockquote|td)\b[^>]*>(.*?)</\1>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
                 .findAll(html).map { strip(it.groupValues[2]) }.filter { it.length > 30 }.toList()

@@ -75,6 +75,28 @@
     return browser.tabs.insertCSS(sender.tab.id, { code: READER_CSS, cssOrigin: "user", runAt: "document_start" }).then(() => true);
   });
 
+  // ---------------------------------------------------------------- fetches for "Browse for me"
+  //
+  // Search engines turn away requests that don't come from a real browser, so the app fetches search results
+  // and the pages it reads through Gecko's own network stack instead. At most 1.5 MB of text per page.
+  const fetchFor = async (port, m) => {
+    const reply = (o) => { try { port.postMessage(Object.assign({ type: "fetched", id: m.id }, o)); } catch (e) {} };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), m.timeout || 12000);
+    try {
+      const opts = { method: m.method || "GET", credentials: "omit", redirect: "follow", signal: ctl.signal, headers: {} };
+      if (m.body != null) { opts.body = m.body; opts.headers["Content-Type"] = "application/x-www-form-urlencoded"; }
+      const r = await fetch(m.url, opts);
+      const type = r.headers.get("content-type") || "";
+      if (type && !/html|text/i.test(type)) { reply({ status: r.status, url: r.url, error: "not a web page" }); return; }
+      let text = await r.text();
+      if (text.length > 1500000) text = text.slice(0, 1500000);
+      reply({ status: r.status, url: r.url, text });
+    } catch (e) {
+      reply({ error: String((e && e.message) || e) });
+    } finally { clearTimeout(timer); }
+  };
+
   // ---------------------------------------------------------------- the app's port
 
   const connect = () => {
@@ -83,6 +105,7 @@
     port.onMessage.addListener(async (m) => {
       if (!m) return;
       if (m.type === "curtain") { curtain(m.rules); return; }
+      if (m.type === "fetch") { fetchFor(port, m); return; }
       if (m.type !== "cookieSites") return;
       const sites = new Set();
       const add = (d) => { if (d) sites.add(String(d).replace(/^\./, "").replace(/^https?:\/\//, "").replace(/[:/].*$/, "")); };

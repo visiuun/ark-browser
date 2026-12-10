@@ -114,6 +114,33 @@
     port.postMessage({ type: "text", text: text.slice(0, 200000), headings, links: document.links.length, lang: document.documentElement.lang || "" });
   };
 
+  // "Browse for me": the organic results on a search engine's page (loaded in a hidden tab), as
+  // [{ u, t }]. Result titles are links to other sites with a heading inside or around them; the engine's own
+  // links, ads and repeats of a site are left out. An empty list means the page isn't the results yet (a
+  // "checking your browser" page that moves on by itself), so the app waits for the next page.
+  const serp = () => {
+    const own = location.hostname.replace(/^www\./, "").split(".").slice(-2).join(".");
+    const seen = new Set();
+    const out = [];
+    for (const a of document.querySelectorAll("a[href]")) {
+      if (out.length >= 10) break;
+      let u;
+      try { u = new URL(a.href, location.href); } catch (e) { continue; }
+      if (!/^https?:$/.test(u.protocol)) continue;
+      const host = u.hostname.replace(/^www\./, "");
+      if (!host || host.endsWith(own) || seen.has(host)) continue;
+      if (a.closest("[class*=ad-],[class*=ads],[data-testid*=ad],[aria-label*=Ad i],nav,header,footer")) continue;
+      const h = a.querySelector("h2,h3") || a.closest("h2,h3");
+      const titled = h || /result-title|result__a|result-link/.test(a.className || "") || a.getAttribute("data-testid") === "result-title-a";
+      if (!titled) continue;
+      const t = ((h || a).innerText || "").replace(/\s+/g, " ").trim();
+      if (t.length < 4) continue;
+      seen.add(host);
+      out.push({ u: u.href, t });
+    }
+    port.postMessage({ type: "serp", links: out });
+  };
+
   // Elements Ark draws over the page start from a clean slate, so the page's own CSS can't restyle them.
   const make = (tag, styles, text) => {
     const el = document.createElement(tag);
@@ -338,6 +365,8 @@
       document.documentElement.style.zoom = (m.value && m.value !== 1) ? String(m.value) : "";
     } else if (m.type === "extract") {
       extract();
+    } else if (m.type === "serp") {
+      serp();
     } else if (m.type === "meta") {
       sent = null; meta(true);
     } else if (m.type === "reader") {

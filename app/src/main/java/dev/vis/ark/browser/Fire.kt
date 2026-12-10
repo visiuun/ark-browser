@@ -121,6 +121,7 @@ object Fire {
             port.setDelegate(object : WebExtension.PortDelegate {
                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
                     val o = message as? JSONObject ?: return
+                    if (o.optString("type") == "fetched") { GeckoFetch.onReply(o); return }
                     if (o.optString("type") != "cookieSites") return
                     val arr = o.optJSONArray("sites")
                     val set = HashSet<String>()

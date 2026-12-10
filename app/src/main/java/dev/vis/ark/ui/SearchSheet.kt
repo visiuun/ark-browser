@@ -214,7 +214,9 @@ fun SearchSheetContent(
             } else if (Search.isUrlLike(q)) item {
                 SuggestionRow(Sym.Public, Search.resolve(q), "Go to site", onClick = { go(q) })
             }
-            if (canBrowse && !completing && !Search.isUrlLike(q)) item(key = "browse") {
+            // Also while a word is being finished to a site from history ("weather" → weather.com): the
+            // typed part may well be a question, and hiding the button then made it vanish most of the time.
+            if (canBrowse && !Search.isUrlLike(q)) item(key = "browse") {
                 SuggestionRow(Sym.Bolt, "Browse for me", "Reads the top results and answers “$q”", onClick = { onBrowse(q) })
             }
             items(openTabs, key = { "t" + it.id }) { t ->

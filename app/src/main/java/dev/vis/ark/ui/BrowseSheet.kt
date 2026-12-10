@@ -86,7 +86,7 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
                 Column(Modifier.padding(18.dp)) {
                     Text("Let Ark browse for you?", style = MaterialTheme.typography.titleMedium, color = cs.onTertiaryContainer)
                     Text(
-                        "Ark searches DuckDuckGo, reads the top pages, and sends their text to " +
+                        "Ark searches the web (DuckDuckGo, or Startpage when DuckDuckGo is busy), reads the top pages, and sends their text to " +
                             (if (Ai.isFree) "Pollinations, a free AI service," else Ai.provider.name) +
                             " to write one answer with sources. Only when you tap it, never in private tabs.",
                         style = MaterialTheme.typography.bodyMedium, color = cs.onTertiaryContainer, modifier = Modifier.padding(top = 6.dp),

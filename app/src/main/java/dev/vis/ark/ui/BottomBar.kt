@@ -103,13 +103,7 @@ fun BottomBar(
         // Top edge: an expressive wavy progress bar, only while the page is loading. It floats over the
         // row's top margin, so the buttons stay vertically centred in the bar.
         Box(Modifier.fillMaxWidth().height(10.dp).align(Alignment.TopCenter), contentAlignment = Alignment.Center) {
-            androidx.compose.animation.AnimatedVisibility(visible = tab?.loading == true, enter = fadeIn(), exit = fadeOut()) {
-                if (tab != null) LinearWavyProgressIndicator(
-                    progress = { (tab.progress / 100f).coerceIn(0.05f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                    color = if (private) cs.onTertiaryContainer else cs.primary,
-                )
-            }
+            if (tab != null) LoadingEdge(tab, if (private) cs.onTertiaryContainer else cs.primary)
         }
         Row(
             Modifier.fillMaxWidth().height(82.dp).padding(horizontal = 24.dp),
@@ -176,3 +170,24 @@ fun BottomBar(
       }
     }
 }
+
+/**
+ * The loading bar along the top edge. Its own composable, so a page starting or finishing a load redraws just
+ * this strip, not the whole bar. The wavy indicator animates its wave on every frame for as long as a page
+ * loads; on 60 Hz screens (most budget phones) that competes with the page for the same frames, so they get
+ * the plain bar.
+ */
+@Composable
+private fun LoadingEdge(tab: Tab, color: androidx.compose.ui.graphics.Color) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val wavy = remember(view) { (view.display?.refreshRate ?: 60f) > 61f && !lowRam(view.context) }
+    androidx.compose.animation.AnimatedVisibility(visible = tab.loading, enter = fadeIn(), exit = fadeOut()) {
+        val progress = { (tab.progress / 100f).coerceIn(0.05f, 1f) }
+        val m = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+        if (wavy) LinearWavyProgressIndicator(progress = progress, modifier = m, color = color)
+        else androidx.compose.material3.LinearProgressIndicator(progress = progress, modifier = m, color = color, drawStopIndicator = {})
+    }
+}
+
+private fun lowRam(ctx: android.content.Context): Boolean =
+    (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
