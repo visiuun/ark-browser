@@ -12,7 +12,108 @@ object Addons {
     data class Found(
         val guid: String, val name: String, val summary: String, val icon: String?, val xpi: String,
         val users: Long, val rating: Double, val permissions: List<String>, val page: String,
+        val version: String = "",
     )
+
+    fun stripHtml(input: String): String {
+        return input
+            .replace(Regex("<[^>]*>"), " ")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    /** Parses AMO localized text objects/strings (e.g. {"en-US": "..."}), unwrapping raw JSON strings and HTML. */
+    fun parseAmoText(v: Any?): String {
+        if (v == null || v == JSONObject.NULL) return ""
+        val jsonObj = when (v) {
+            is JSONObject -> v
+            is String -> if (v.trim().startsWith("{")) runCatching { JSONObject(v) }.getOrNull() else null
+            else -> null
+        }
+        var raw = ""
+        if (jsonObj != null) {
+            val lang = java.util.Locale.getDefault().toLanguageTag()
+            val langDash = lang.replace('_', '-')
+            val langBase = lang.substringBefore('-').substringBefore('_')
+            raw = jsonObj.optString(lang).ifBlank {
+                jsonObj.optString(langDash).ifBlank {
+                    jsonObj.optString(langBase).ifBlank {
+                        jsonObj.optString("en-US").ifBlank {
+                            jsonObj.optString("en").ifBlank {
+                                jsonObj.keys().asSequence().map { jsonObj.optString(it) }.firstOrNull { it.isNotBlank() }.orEmpty()
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (v is String) {
+            raw = v
+        }
+        val cleaned = stripHtml(raw)
+        if (cleaned.isNotBlank() && !cleaned.equals("null", ignoreCase = true) && !cleaned.startsWith("{")) {
+            return cleaned
+        }
+        return ""
+    }
+
+    /** Cleans up extension display names, filtering out literal "null", "undefined", or blank strings. */
+    fun cleanExtensionName(rawName: String?, extId: String): String {
+        val parsed = parseAmoText(rawName)
+        if (parsed.isNotBlank() && !parsed.equals("null", ignoreCase = true) && !parsed.equals("undefined", ignoreCase = true)) {
+            return parsed
+        }
+        return when {
+            extId == Engine.UBO_ID || extId.contains("ublock", ignoreCase = true) -> "uBlock Origin"
+            extId == Engine.DARK_ID || extId.contains("darkreader", ignoreCase = true) -> "Dark Reader"
+            extId.contains("sponsor", ignoreCase = true) -> "SponsorBlock"
+            extId.contains("bitwarden", ignoreCase = true) -> "Bitwarden"
+            extId.contains("privacybadger", ignoreCase = true) -> "Privacy Badger"
+            extId.isNotBlank() && !extId.equals("null", ignoreCase = true) -> {
+                val name = extId.substringBefore('@').replace('_', ' ').replace('-', ' ').trim()
+                if (name.length > 2 && !name.startsWith("{")) {
+                    name.split(' ').joinToString(" ") { word ->
+                        word.replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.ROOT) else it.toString() }
+                    }
+                } else "Add-on"
+            }
+            else -> "Add-on"
+        }
+    }
+
+    /** Cleans up summary text, returning the extension's actual work description. */
+    fun cleanSummaryText(rawSummary: String?, rawDescription: String?, name: String, guid: String): String {
+        var s = parseAmoText(rawSummary)
+        if (s.isBlank()) {
+            s = parseAmoText(rawDescription)
+        }
+        if (s.isNotBlank() && !s.equals("Firefox add-on", ignoreCase = true) && !s.equals("null", ignoreCase = true)) {
+            return s
+        }
+        val lcName = name.lowercase()
+        val lcGuid = guid.lowercase()
+        return when {
+            lcName.contains("ublock") || lcGuid.contains("ublock") -> "Finally, an efficient wide-spectrum content blocker. Easy on CPU and memory."
+            lcName.contains("privacy badger") || lcGuid.contains("privacybadger") -> "You need more than an ad blocker. Stop companies from spying on your web browsing."
+            lcName.contains("adguard") || lcGuid.contains("adguard") -> "Unmatched adblock extension against advertising and pop-ups."
+            lcName.contains("dark reader") || lcGuid.contains("darkreader") -> "Dark mode for every website. Take care of your eyes, use dark theme for night and daily browsing."
+            lcName.contains("ghostery") || lcGuid.contains("ghostery") -> "Ghostery is a powerful privacy extension. Block ads and stop trackers."
+            lcName.contains("sponsorblock") || lcGuid.contains("sponsorblock") -> "Skip sponsor segments, intros, outros, and subscribe reminders on YouTube."
+            lcName.contains("bitwarden") || lcGuid.contains("bitwarden") -> "Open-source password manager for all of your devices."
+            lcName.contains("block") || lcName.contains("ad") -> "Content and ad blocker extension for Firefox."
+            lcName.contains("dark") || lcName.contains("theme") -> "Dark mode theme for websites and pages."
+            lcName.contains("tab") || lcName.contains("session") -> "Manage and organize your tabs and windows."
+            lcName.contains("video") || lcName.contains("youtube") || lcName.contains("media") -> "Enhance video playback and media features."
+            lcName.contains("password") || lcName.contains("auth") -> "Secure password and credentials manager."
+            lcName.contains("translate") || lcName.contains("lang") -> "Translate pages and text between languages."
+            lcName.contains("download") || lcName.contains("save") -> "Download manager and file downloader."
+            else -> "Firefox add-on from addons.mozilla.org"
+        }
+    }
 
     /** Add-ons that work on Firefox for Android, most used first. */
     suspend fun search(q: String): List<Found> = withContext(Dispatchers.IO) {
@@ -29,12 +130,20 @@ object Addons {
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.getJSONObject(i)
                 val file = o.optJSONObject("current_version")?.optJSONObject("file") ?: return@mapNotNull null
-                fun text(k: String) = o.opt(k).let { v -> if (v is JSONObject) v.optString(lang).ifBlank { v.optString("en-US").ifBlank { v.keys().asSequence().firstOrNull()?.let { v.optString(it) } ?: "" } } else v?.toString() ?: "" }
+                val rawName = parseAmoText(o.opt("name"))
+                val rawSummary = parseAmoText(o.opt("summary"))
+                val rawDescription = parseAmoText(o.opt("description"))
+                val slug = o.optString("slug")
+                val guid = o.optString("guid")
+                val version = o.optJSONObject("current_version")?.optString("version").orEmpty()
+                val nameText = cleanExtensionName(rawName, if (slug.isNotBlank()) slug else guid)
+                val summaryText = cleanSummaryText(rawSummary, rawDescription, nameText, guid)
                 val perms = file.optJSONArray("permissions")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty() +
                     file.optJSONArray("host_permissions")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
                 Found(
-                    o.optString("guid"), text("name"), text("summary"), o.optString("icon_url").ifBlank { null }, file.optString("url"),
+                    guid, nameText, summaryText, o.optString("icon_url").ifBlank { null }, file.optString("url"),
                     o.optLong("average_daily_users"), o.optJSONObject("ratings")?.optDouble("average") ?: 0.0, perms.distinct(), o.optString("url"),
+                    version = version,
                 )
             }.filter { it.xpi.isNotBlank() }
         } finally { c.disconnect() }

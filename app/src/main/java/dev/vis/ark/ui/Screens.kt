@@ -4,6 +4,10 @@ package dev.vis.ark.ui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -36,6 +41,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
@@ -88,7 +98,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Passwords }
+enum class Screen { None, Settings, History, Downloads, Extensions, Passwords, AiProviders, Sync, SyncedTabs }
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -114,7 +124,6 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
     var fireOnDialog by remember { mutableStateOf(false) }
     var fireproofDialog by remember { mutableStateOf(false) }
     var burnDialog by remember { mutableStateOf(false) }
-    var aiDialog by remember { mutableStateOf(false) }
     var profilesDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
     var appsDialog by remember { mutableStateOf(false) }
@@ -280,9 +289,22 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
             item {
                 val p = dev.vis.ark.browser.Ai.provider
-                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 3) { aiDialog = true }
+                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 3) { onOpen(Screen.AiProviders) }
             }
             item { ToggleRow("Browse for me", Prefs.browseForMe, 2, 3, "A button in search that reads the top results and answers with sources") { Prefs.browseForMe = it } }
+
+            item { SectionLabel("Sync") }
+            item {
+                val signed = dev.vis.ark.sync.FirefoxSync.signedIn
+                ClickRow(
+                    "Firefox Sync",
+                    when {
+                        !dev.vis.ark.sync.FirefoxSync.available -> "Not configured in this build"
+                        signed -> "${dev.vis.ark.sync.FirefoxSync.email.ifBlank { Prefs.syncEmail }}"
+                        else -> "Sync tabs, pins and passwords with Firefox or Zen"
+                    }, 0, 1
+                ) { onOpen(Screen.Sync) }
+            }
 
             item { SectionLabel("Privacy & security") }
             item { ChoiceGroup("Tracking protection", listOf("Off", "Standard", "Strict"), Prefs.etp, index = 0, count = 6) { Prefs.etp = it; apply() } }
@@ -467,7 +489,6 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
         confirmButton = { TextButton({ dohDialog = false }) { Text("Done") } },
     )
 
-    if (aiDialog) AiProviderDialog { aiDialog = false }
     if (backupDialog) BackupDialog(activity) { backupDialog = false }
     if (appsDialog) AlertDialog(
         onDismissRequest = { appsDialog = false },
@@ -585,9 +606,36 @@ private fun BackupDialog(activity: MainActivity, onDone: () -> Unit) {
 
 @Composable
 internal fun ProfileAvatar(p: dev.vis.ark.data.Profiles.Profile, size: androidx.compose.ui.unit.Dp) {
-    val c = androidx.compose.ui.graphics.Color(p.color)
-    Box(Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()).background(c), contentAlignment = Alignment.Center) {
-        Text(p.name.firstOrNull()?.uppercase() ?: "?", color = if (c.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val cleanUri = p.avatarUri?.substringBefore('?')
+    val lastMod = remember(p.avatarUri) {
+        if (!cleanUri.isNullOrBlank() && cleanUri.startsWith("/")) java.io.File(cleanUri).lastModified() else 0L
+    }
+    val bitmap = remember(p.avatarUri, lastMod) {
+        val uri = cleanUri ?: return@remember null
+        if (uri.startsWith("/")) {
+            val f = java.io.File(uri)
+            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.absolutePath) else null
+        } else {
+            runCatching {
+                ctx.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = p.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()),
+        )
+    } else {
+        val c = androidx.compose.ui.graphics.Color(p.color)
+        Box(Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()).background(c), contentAlignment = Alignment.Center) {
+            Text(p.name.firstOrNull()?.uppercase() ?: "?", color = if (c.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
@@ -634,13 +682,30 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
         val p = editing
         var name by remember { mutableStateOf(p?.name ?: "") }
         var color by remember { mutableStateOf(p?.color ?: PROFILE_COLORS[P.list.size % PROFILE_COLORS.size]) }
+        var avatarUri by remember(p) { mutableStateOf(p?.avatarUri) }
+
+        val imagePicker = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
+        ) { uri ->
+            if (uri != null) {
+                runCatching {
+                    val profileId = p?.id ?: ((P.list.maxOfOrNull { it.id } ?: 0) + 1)
+                    val file = java.io.File(activity.filesDir, "avatar-p$profileId.png")
+                    activity.contentResolver.openInputStream(uri)?.use { input ->
+                        file.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    avatarUri = file.absolutePath + "?t=" + System.currentTimeMillis()
+                }
+            }
+        }
+
         AlertDialog(
             onDismissRequest = { adding = false; editing = null },
             title = { Text(if (p == null) "New profile" else "Edit profile") },
             text = {
                 Column {
                     OutlinedTextField(name, { name = it.take(24) }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Name") }, placeholder = { Text("Work, School, Kids…") }, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         PROFILE_COLORS.forEach { c ->
                             Box(
                                 Modifier.size(34.dp).clip(if (c == color) MaterialShapes.Cookie9Sided.toShape() else CircleShape).background(androidx.compose.ui.graphics.Color(c)).clickable { color = c },
@@ -648,11 +713,25 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                             ) { if (c == color) MIcon(Sym.Check, "Selected", Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White) }
                         }
                     }
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { imagePicker.launch("image/*") }) {
+                            MIcon(Sym.FolderOpen, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (avatarUri != null) "Change photo" else "Add photo")
+                        }
+                        if (avatarUri != null) {
+                            Spacer(Modifier.width(8.dp))
+                            IconButton(onClick = { avatarUri = null }) {
+                                MIcon(Sym.Delete, "Remove photo", tint = cs.error)
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
-                    if (p == null) P.add(name, color) else P.update(p.copy(name = name.trim(), color = color))
+                    if (p == null) P.add(name, color, avatarUri) else P.update(p.copy(name = name.trim(), color = color, avatarUri = avatarUri))
                     adding = false; editing = null
                 }) { Text(if (p == null) "Create" else "Save") }
             },
@@ -1043,8 +1122,13 @@ fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
                                     Text(d.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val size = android.text.format.Formatter.formatShortFileSize(activity, d.written) +
                                         (if (d.total > 0) " of " + android.text.format.Formatter.formatShortFileSize(activity, d.total) else "")
+                                    val speedInfo = if (d.state == Downloads.State.Running) Downloads.speedText(activity, d) else ""
                                     Text(
-                                        when (d.state) { Downloads.State.Running -> size; Downloads.State.Paused -> "Paused · $size"; Downloads.State.Failed -> "Stopped · $size" },
+                                        when (d.state) {
+                                            Downloads.State.Running -> if (speedInfo.isNotBlank()) "$size · $speedInfo" else size
+                                            Downloads.State.Paused -> "Paused · $size"
+                                            Downloads.State.Failed -> "Stopped · $size"
+                                        },
                                         style = MaterialTheme.typography.bodySmall, color = if (d.state == Downloads.State.Failed) cs.error else cs.onSurfaceVariant,
                                     )
                                 }
@@ -1116,13 +1200,20 @@ fun ExtensionsScreen(onBack: () -> Unit) {
                 item { SectionLabel("Installed") }
                 itemsIndexed(Engine.extensions, key = { _, e -> e.id }) { i, e ->
                     val md = e.metaData
+                    val displayName = dev.vis.ark.browser.Addons.cleanExtensionName(md.name, e.id)
+                    val summaryText = when (e.id) {
+                        Engine.UBO_ID -> "Efficient, open-source ad & tracker blocker"
+                        Engine.DARK_ID -> "Dark mode for every website"
+                        else -> md.description?.takeIf { !it.isBlank() && !it.equals("null", true) } ?: "Firefox extension"
+                    }
                     Surface(onClick = { details = e }, shape = segmentShape(i, Engine.extensions.size), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                         Row(Modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             MIcon(Sym.Extension, null, tint = cs.primary)
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(md.name ?: e.id, style = MaterialTheme.typography.titleMedium)
-                                Text("v${md.version}" + if (md.allowedInPrivateBrowsing) " · runs in private tabs" else "", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                Text(displayName, style = MaterialTheme.typography.titleMedium)
+                                Text(summaryText, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text("v${md.version}" + if (md.allowedInPrivateBrowsing) " · runs in private tabs" else "", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                             }
                             Switch(checked = md.enabled, onCheckedChange = { on ->
                                 val ctrl = Engine.runtime.webExtensionController
@@ -1155,12 +1246,18 @@ fun ExtensionsScreen(onBack: () -> Unit) {
                             else MIcon(Sym.Extension, null, tint = cs.primary)
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(f.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    (if (f.rating > 0) "★ %.1f · ".format(f.rating) else "") + "%,d users".format(f.users),
-                                    style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
-                                )
+                                Text(f.name, style = MaterialTheme.typography.titleMedium)
+                                if (f.summary.isNotBlank()) {
+                                    Text(f.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                val metaText = listOfNotNull(
+                                    f.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                                    f.rating.takeIf { it > 0 }?.let { "★ %.1f".format(it) },
+                                    f.users.takeIf { it > 0 }?.let { "%,d users".format(it) },
+                                ).joinToString(" · ")
+                                if (metaText.isNotBlank()) {
+                                    Text(metaText, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                                }
                             }
                             Spacer(Modifier.width(10.dp))
                             FilledTonalButton(enabled = !installed && busy == null, onClick = { install(f.name, f.xpi) }) {
@@ -1184,7 +1281,7 @@ fun ExtensionsScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { details = null },
             icon = { MIcon(Sym.Extension, null) },
-            title = { Text(md.name ?: e.id) },
+            title = { Text(dev.vis.ark.browser.Addons.cleanExtensionName(md.name, e.id)) },
             text = {
                 Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     md.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -1216,3 +1313,471 @@ fun ExtensionsScreen(onBack: () -> Unit) {
         )
     }
 }
+
+// ======================================================================= AI Providers
+
+@Composable
+fun AiProvidersScreen(onBack: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    var providerId by remember { mutableStateOf(Prefs.aiProvider) }
+    var providerMenu by remember { mutableStateOf(false) }
+    var key by remember(providerId) { mutableStateOf(dev.vis.ark.data.Secrets.get(dev.vis.ark.browser.Ai.keyName(providerId))) }
+    var keyVisible by remember { mutableStateOf(false) }
+    var model by remember(providerId) { mutableStateOf(if (providerId == Prefs.aiProvider) Prefs.aiModel else "") }
+    var base by remember { mutableStateOf(Prefs.aiBaseUrl) }
+
+    var fetchedModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    var fetchingModels by remember { mutableStateOf(false) }
+    var modelDropdownOpen by remember { mutableStateOf(false) }
+    var fetchError by remember { mutableStateOf<String?>(null) }
+
+    var validationStatus by remember { mutableStateOf<dev.vis.ark.browser.Ai.ValidationResult?>(null) }
+    var isValidating by remember { mutableStateOf(false) }
+
+    val providers = dev.vis.ark.browser.Ai.providers
+    val selectedProvider = providers.firstOrNull { it.id == providerId } ?: providers[0]
+
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(providerId, key, base, model) {
+        if (providerId == "pollinations") {
+            validationStatus = dev.vis.ark.browser.Ai.ValidationResult(
+                endpointOk = true, endpointMessage = "Pollinations server ready",
+                keyOk = true, keyMessage = "Free tier (no key needed)",
+                overallOk = true, summary = "Pollinations free tier is ready",
+            )
+            isValidating = false
+            return@LaunchedEffect
+        }
+        if (providerId == "custom" && base.isBlank()) {
+            validationStatus = null
+            isValidating = false
+            return@LaunchedEffect
+        }
+        if (key.isBlank() && providerId != "custom") {
+            validationStatus = null
+            isValidating = false
+            return@LaunchedEffect
+        }
+        isValidating = true
+        validationStatus = null
+        kotlinx.coroutines.delay(600)
+        val res = dev.vis.ark.browser.Ai.validateKey(providerId, key, base, model)
+        isValidating = false
+        validationStatus = res
+    }
+
+    fun doFetchModels() {
+        fetchingModels = true
+        fetchError = null
+        scope.launch {
+            val list = dev.vis.ark.browser.Ai.fetchModels(providerId, key, base)
+            fetchingModels = false
+            if (list.isNotEmpty()) {
+                fetchedModels = list
+                modelDropdownOpen = true
+            } else {
+                fetchError = "No models found or check your key/connection"
+            }
+        }
+    }
+
+    FullScreen("AI provider", onBack) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), modifier = Modifier.navigationBarsPadding().imePadding()) {
+            item {
+                Text(
+                    "Summarize and Browse for me use Free Pollinations by default. You can choose OpenAI, Google Gemini, Claude, OpenRouter, or a custom OpenAI-compatible endpoint with your own API key.",
+                    color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp),
+                )
+            }
+            item { SectionLabel("Provider") }
+            item {
+                Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Surface(
+                        onClick = { providerMenu = true },
+                        shape = RoundedCornerShape(rd(20.dp)),
+                        color = cs.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            Modifier.heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Provider service", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                                Spacer(Modifier.height(3.dp))
+                                Text(selectedProvider.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            MIcon(Sym.KeyboardArrowDown, "Choose provider", tint = cs.onSurfaceVariant)
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = providerMenu,
+                        onDismissRequest = { providerMenu = false },
+                    ) {
+                        providers.forEach { p ->
+                            DropdownMenuItem(
+                                text = { Text(p.name) },
+                                onClick = {
+                                    providerId = p.id
+                                    model = p.defaultModel
+                                    fetchedModels = emptyList()
+                                    fetchError = null
+                                    providerMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (providerId == "pollinations") {
+                item {
+                    Text(
+                        "Free and open source. No key or account required.",
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
+                    )
+                }
+            } else {
+                if (providerId == "custom") {
+                    item {
+                        OutlinedTextField(
+                            value = base,
+                            onValueChange = { base = it.trim() },
+                            label = { Text("Server address") },
+                            placeholder = { Text("https://my-server/v1") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                    }
+                }
+                item {
+                    OutlinedTextField(
+                        value = key,
+                        onValueChange = { key = it.trim() },
+                        label = { Text("API key") },
+                        placeholder = { Text(selectedProvider.keyHint) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { keyVisible = !keyVisible }) {
+                                MIcon(if (keyVisible) Sym.VisibilityOff else Sym.Password, if (keyVisible) "Hide API key" else "Show API key")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    )
+                }
+                item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        OutlinedTextField(
+                            value = model,
+                            onValueChange = { model = it },
+                            label = { Text("Model") },
+                            placeholder = { Text(selectedProvider.defaultModel.ifBlank { "Type or select model" }) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            trailingIcon = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (fetchingModels) {
+                                        androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        IconButton(onClick = {
+                                            if (fetchedModels.isNotEmpty()) {
+                                                modelDropdownOpen = !modelDropdownOpen
+                                            } else {
+                                                doFetchModels()
+                                            }
+                                        }) {
+                                            MIcon(Sym.KeyboardArrowDown, "Available models")
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        DropdownMenu(
+                            expanded = modelDropdownOpen && fetchedModels.isNotEmpty(),
+                            onDismissRequest = { modelDropdownOpen = false },
+                        ) {
+                            fetchedModels.forEach { m ->
+                                DropdownMenuItem(
+                                    text = { Text(m) },
+                                    onClick = {
+                                        model = m
+                                        modelDropdownOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { doFetchModels() },
+                            enabled = !fetchingModels && (key.isNotBlank() || providerId == "custom"),
+                        ) {
+                            Text(if (fetchingModels) "Fetching models…" else "Fetch available models")
+                        }
+                    }
+                }
+                if (providerId != "pollinations") {
+                    item {
+                        val v = validationStatus
+                        when {
+                            isValidating -> {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 4.dp)) {
+                                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Verifying endpoint & API key…", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                                }
+                            }
+                            v != null -> {
+                                Column(Modifier.fillMaxWidth().padding(start = 8.dp, top = 6.dp, bottom = 4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        MIcon(
+                                            if (v.endpointOk) Sym.Check else Sym.Close, null, Modifier.size(16.dp),
+                                            tint = if (v.endpointOk) androidx.compose.ui.graphics.Color(0xFF4CAF50) else cs.error
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            v.endpointMessage,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (v.endpointOk) androidx.compose.ui.graphics.Color(0xFF4CAF50) else cs.error
+                                        )
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        MIcon(
+                                            if (v.keyOk) Sym.Check else Sym.Close, null, Modifier.size(16.dp),
+                                            tint = if (v.keyOk) androidx.compose.ui.graphics.Color(0xFF4CAF50) else cs.error
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            v.keyMessage,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (v.keyOk) androidx.compose.ui.graphics.Color(0xFF4CAF50) else cs.error
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                fetchError?.let { err ->
+                    item {
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = cs.error, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+
+            item {
+                val canSave = providerId == "pollinations" || (validationStatus?.overallOk == true && !isValidating)
+                FilledTonalButton(
+                    onClick = {
+                        Prefs.aiProvider = providerId
+                        Prefs.aiModel = model.trim()
+                        Prefs.aiBaseUrl = base.trim()
+                        if (providerId != "pollinations") {
+                            dev.vis.ark.data.Secrets.put(dev.vis.ark.browser.Ai.keyName(providerId), key.trim())
+                        }
+                        Browser.host?.snack("AI provider saved")
+                        onBack()
+                    },
+                    enabled = canSave,
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                ) { Text("Save") }
+            }
+
+            item {
+                Text(
+                    "Your key stays on this phone, encrypted. Requests go directly from your device.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 14.dp, start = 8.dp, end = 8.dp),
+                )
+            }
+            item { Spacer(Modifier.height(180.dp)) }
+        }
+    }
+}
+
+// ======================================================================= Firefox Sync
+
+private fun syncAgo(ms: Long): String {
+    if (ms <= 0) return "never synced"
+    val d = System.currentTimeMillis() - ms
+    return when {
+        d < 60_000 -> "synced just now"
+        d < 3_600_000 -> "synced ${d / 60_000} min ago"
+        d < 86_400_000 -> "synced ${d / 3_600_000} h ago"
+        else -> "synced ${DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))}"
+    }
+}
+
+@Composable
+fun SyncScreen(activity: MainActivity, onBack: () -> Unit, onClose: () -> Unit, onOpenTabs: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { dev.vis.ark.sync.FirefoxSync.init(ctx) }
+    val cs = MaterialTheme.colorScheme
+    var signOut by remember { mutableStateOf(false) }
+
+    FullScreen("Firefox Sync", onBack) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp),
+            modifier = Modifier.navigationBarsPadding(),
+        ) {
+            item {
+                Surface(shape = RoundedCornerShape(rd(28.dp)), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            if (dev.vis.ark.sync.FirefoxSync.signedIn) "Connected to Mozilla" else "Sync with Firefox or Zen",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            when {
+                                !dev.vis.ark.sync.FirefoxSync.available -> "This build has no Mozilla OAuth client, so Sync is hidden."
+                                dev.vis.ark.sync.FirefoxSync.signedIn -> "${dev.vis.ark.sync.FirefoxSync.email.ifBlank { Prefs.syncEmail }} · ${syncAgo(dev.vis.ark.sync.FirefoxSync.lastSync)}"
+                                else -> "Use the Mozilla account from your other Firefox devices."
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                        )
+                        if (dev.vis.ark.sync.FirefoxSync.syncing) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        dev.vis.ark.sync.FirefoxSync.lastError?.let {
+                            Spacer(Modifier.height(10.dp))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
+                        }
+                    }
+                }
+            }
+
+            if (!dev.vis.ark.sync.FirefoxSync.available) return@LazyColumn
+
+            if (!dev.vis.ark.sync.FirefoxSync.signedIn) {
+                item { Spacer(Modifier.height(12.dp)) }
+                item {
+                    Text(
+                        "Sync uses Firefox's encrypted service. Sign-in opens accounts.firefox.com.",
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+                item {
+                    FilledTonalButton(
+                        onClick = { dev.vis.ark.sync.FirefoxSync.signIn(); onClose() },
+                        enabled = !dev.vis.ark.sync.FirefoxSync.syncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Sign in with Mozilla") }
+                }
+            } else {
+                item { Spacer(Modifier.height(12.dp)) }
+                item {
+                    FilledTonalButton(
+                        onClick = { dev.vis.ark.sync.FirefoxSync.syncNow() },
+                        enabled = !dev.vis.ark.sync.FirefoxSync.syncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (dev.vis.ark.sync.FirefoxSync.syncing) "Syncing…" else "Sync now") }
+                }
+                item { Spacer(Modifier.height(6.dp)) }
+                item {
+                    TextButton(onClick = { onOpenTabs() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Tabs from your other devices")
+                    }
+                }
+
+                item { SectionLabel("What syncs") }
+                val enabled = Prefs.syncEngines.split(',').filter { it.isNotBlank() }.toSet()
+                fun setEngine(engine: String, on: Boolean) {
+                    val next = enabled.toMutableSet()
+                    if (on) next += engine else next -= engine
+                    Prefs.syncEngines = listOf("tabs", "bookmarks", "passwords")
+                        .filter { it in next }.joinToString(",")
+                }
+                item { ToggleRow("Open tabs", "tabs" in enabled, 0, 3, "Sleeping tabs are shared as inactive") { setEngine("tabs", it) } }
+                item { ToggleRow("Pins", "bookmarks" in enabled, 1, 3, "Stored as the “Ark Pins” folder in Firefox and Zen") { setEngine("bookmarks", it) } }
+                item { ToggleRow("Passwords", "passwords" in enabled, 2, 3, "The same encrypted password store Firefox uses") { setEngine("passwords", it) } }
+
+                item { Spacer(Modifier.height(16.dp)) }
+                item { TextButton(onClick = { signOut = true }, modifier = Modifier.fillMaxWidth()) { Text("Sign out", color = cs.error) } }
+            }
+
+            item { Spacer(Modifier.height(20.dp)) }
+            item {
+                Text(
+                    "Private tabs and Fire-mode data stay on this phone.",
+                    style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+
+    if (signOut) AlertDialog(
+        onDismissRequest = { signOut = false },
+        title = { Text("Sign out of Firefox Sync?") },
+        text = { Text("Ark disconnects from your Mozilla account. Local tabs, pins and passwords stay on this phone.") },
+        confirmButton = {
+            TextButton(onClick = { signOut = false; dev.vis.ark.sync.FirefoxSync.signOut() }) { Text("Sign out") }
+        },
+        dismissButton = { TextButton(onClick = { signOut = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun SyncedTabsScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    LaunchedEffect(Unit) { dev.vis.ark.sync.FirefoxSync.loadDevices() }
+    FullScreen("Other devices", onBack) {
+        val devices = dev.vis.ark.sync.FirefoxSync.devices
+        if (devices.isEmpty()) {
+            Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(40.dp))
+                Text("No tabs from other devices yet", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Open Firefox or Zen on desktop with the same Mozilla account, then tap Sync now here.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                )
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp),
+                modifier = Modifier.navigationBarsPadding(),
+            ) {
+                devices.forEach { d ->
+                    item(key = "h-${d.id}") {
+                        SectionLabel("${d.name} · ${d.tabs.size} ${if (d.tabs.size == 1) "tab" else "tabs"}")
+                    }
+                    items(d.tabs) { t ->
+                        Surface(
+                            onClick = { onOpen(t.url) },
+                            shape = RoundedCornerShape(rd(20.dp)),
+                            color = cs.surfaceContainerHighest,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                        ) {
+                            Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                                Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    t.url.substringAfter("://").substringBefore('/') + if (t.inactive) " · sleeping" else "",
+                                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

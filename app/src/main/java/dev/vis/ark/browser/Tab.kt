@@ -21,6 +21,7 @@ class Tab(
     initialUrl: String,
     val parentId: Long? = null,
     initialTitle: String = "",
+    val profileId: Int = Prefs.profile,
 ) {
     /** The live page. Null while the tab sleeps: a restored tab costs nothing until you switch to it. */
     var session: GeckoSession? = null

@@ -138,10 +138,19 @@ object Prefs {
     var autoUpdate by Pref("autoUpdate", true)
     var updateLastCheck by Pref("updateLastCheck", "0")
 
+    // Firefox Sync. The account blob itself lives in FxaStore (Keystore-encrypted), not here.
+    var syncEnabled by Pref("syncEnabled", false)
+    var syncPersistedState by Pref("syncPersistedState", "")
+    var syncLastAt by Pref("syncLastAt", 0L)
+    var syncEngines by Pref("syncEngines", "tabs,bookmarks,passwords") // history is never synced
+    var syncDeviceName by Pref("syncDeviceName", "")
+    var syncEmail by Pref("syncEmail", "")
+    var syncLoginMigrationEmail by Pref("syncLoginMigrationEmail", "")
+
     /** Every setting with its type, for the encrypted backup. Secrets and bookkeeping stay on this phone. */
     fun exportAll(): JSONObject {
         val o = JSONObject()
-        val skip = setOf("geckoPrefsApplied", "updateLastCheck", "adBlockChecked", "downloadsActive", "downloads", "askedNotifications", "tabs")
+        val skip = setOf("geckoPrefsApplied", "updateLastCheck", "adBlockChecked", "downloadsActive", "downloads", "askedNotifications", "tabs", "syncPersistedState", "syncEnabled", "syncLastAt", "syncEmail", "syncLoginMigrationEmail")
         sp.all.forEach { (k, v) ->
             if (k in skip || k.startsWith("secret.")) return@forEach
             val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; else -> return@forEach }
@@ -169,6 +178,16 @@ object Prefs {
 
     // Pins
     val pins = mutableStateListOf<Pin>()
+    var pinsDirty by Pref("pinsDirty", false)
+
+    fun globalPins() = pins.filter { it.space == 0 }
+    fun setGlobalPins(newPins: List<Pin>) {
+        val existingOther = pins.filter { it.space != 0 }
+        pins.clear()
+        pins.addAll(newPins.map { it.copy(space = 0) } + existingOther)
+        savePins()
+    }
+    fun samePinUrl(a: String, b: String) = sameUrl(a, b)
 
     private fun loadPins() {
         pins.clear()

@@ -26,6 +26,7 @@ class ArkApp : Application() {
         Prefs.init(this)
         HistoryStore.init(this)
         Net.init(this)
+        if (Prefs.syncEnabled) dev.vis.ark.sync.FirefoxSync.init(this)
         runCatching { Engine.init(this) }
     }
 

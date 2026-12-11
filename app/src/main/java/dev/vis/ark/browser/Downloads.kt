@@ -56,6 +56,8 @@ object Downloads {
         var written by mutableLongStateOf(written)
         var uri: String? = uri
         var state by mutableStateOf(state)
+        var speed by mutableLongStateOf(0L)
+        var etaSec by mutableStateOf<Long?>(null)
         @Volatile var cancel = false
         val progress: Float get() = if (total > 0) (written.toFloat() / total).coerceIn(0f, 1f) else -1f
         /** Only an http(s) address can be fetched again; a PDF of a page or a blob can't. */
@@ -63,6 +65,19 @@ object Downloads {
         /** The browser profile it was started in; only Personal's cookies reach the engine's own fetcher. */
         var profile = dev.vis.ark.data.Prefs.profile
     }
+
+    fun etaText(sec: Long?): String? = when {
+        sec == null || sec <= 0 -> null
+        sec < 60 -> "less than a minute left"
+        sec < 3600 -> "about ${(sec + 59) / 60} min left"
+        sec < 86_400 -> "about ${sec / 3600} h ${(sec % 3600) / 60} min left"
+        else -> "about ${sec / 86_400} d left"
+    }
+
+    fun speedText(ctx: Context, d: Active): String = listOfNotNull(
+        d.speed.takeIf { it > 0 }?.let { "${android.text.format.Formatter.formatShortFileSize(ctx, it)}/s" },
+        etaText(d.etaSec),
+    ).joinToString(" · ")
 
     val items = mutableStateListOf<Item>()
     val active = mutableStateMapOf<Long, Active>()
@@ -184,16 +199,29 @@ object Downloads {
                     body.use { input ->
                         val buf = ByteArray(64 * 1024)
                         var last = 0L
+                        var speedCalc = 0.0
+                        var lastBytes = d.written
+                        var lastSample = System.currentTimeMillis()
                         while (!d.cancel) {
                             val n = input.read(buf); if (n < 0) break
                             o.write(buf, 0, n)
                             val w = d.written + n
                             d.written = w
                             val now = System.currentTimeMillis()
-                            if (now - last > 400) {
-                                last = now
-                                Notifier.progress(ctx, d.id, d.name, d.progress)
-                                main.post { persistActive() }
+                            val dt = now - lastSample
+                            if (dt >= 400) {
+                                val instant = (w - lastBytes) * 1000.0 / dt.coerceAtLeast(1)
+                                speedCalc = if (speedCalc <= 0.0) instant else speedCalc * 0.7 + instant * 0.3
+                                lastBytes = w
+                                lastSample = now
+                                val spd = kotlin.math.round(speedCalc).toLong().coerceAtLeast(0L)
+                                d.speed = spd
+                                d.etaSec = if (d.total > 0 && spd > 1) ((d.total - w) / spd).coerceAtLeast(0L) else null
+                                if (now - last > 400) {
+                                    last = now
+                                    Notifier.progress(ctx, d.id, d.name, d.progress)
+                                    main.post { persistActive() }
+                                }
                             }
                         }
                     }
