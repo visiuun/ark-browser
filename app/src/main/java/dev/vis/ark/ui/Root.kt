@@ -398,6 +398,7 @@ fun ArkRoot(activity: MainActivity) {
                 Screen.Downloads -> DownloadsScreen(activity, onBack = { screen = Screen.None })
                 Screen.Extensions -> ExtensionsScreen(onBack = { screen = Screen.None })
                 Screen.Passwords -> PasswordsScreen(activity, onBack = { screen = Screen.Settings })
+                Screen.Ai -> AiProviderScreen(onBack = { screen = Screen.Settings })
             }
         }
 

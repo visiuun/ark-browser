@@ -45,15 +45,64 @@ object Ai {
 
     class Reply(val text: String, val model: String)
 
+    /** Everything one request needs: the saved choice, or one being tried in Settings before it's saved. */
+    class Setup(val id: String, val key: String, val base: String, model: String) {
+        val provider = providers.firstOrNull { it.id == id } ?: providers[0]
+        val model = model.trim().ifBlank { provider.defaultModel }
+        val free get() = provider.id == "pollinations"
+    }
+
+    private fun saved() = Setup(provider.id, Secrets.get(keyName()), Prefs.aiBaseUrl, Prefs.aiModel)
+
     /** One request: a system prompt, one user message, the model's text back. Call off the main thread. */
     suspend fun chat(system: String, user: String, maxTokens: Int = 1800): Reply = withContext(Dispatchers.IO) {
         if (!ready()) error("Set up your AI provider in Settings › AI")
         // Last line of defence for the free service's size cap: cut the end of the user message rather than fail.
         val msg = if (isFree && system.length + user.length > FREE_PROMPT_CHARS) user.take((FREE_PROMPT_CHARS - system.length).coerceAtLeast(1_000)) else user
-        when (provider.id) {
-            "anthropic" -> anthropic(system, msg, maxTokens)
-            else -> openAiStyle(system, msg, maxTokens)
+        send(saved(), system, msg, maxTokens, exact = false)
+    }
+
+    private fun send(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply =
+        if (s.provider.id == "anthropic") anthropic(s, system, user, maxTokens, exact) else openAiStyle(s, system, user, maxTokens, exact)
+
+    class Check(val ok: Boolean, val message: String)
+
+    /**
+     * Tries a setup with one tiny request (a few tokens), so a wrong key, address or model shows up in Settings
+     * rather than the first time Summarize is used.
+     */
+    suspend fun check(s: Setup): Check = withContext(Dispatchers.IO) {
+        if (s.provider.id == "custom" && !s.base.trim().startsWith("http")) return@withContext Check(false, "Enter the server's address, starting with https://")
+        if (s.provider.needsKey && s.key.isBlank()) return@withContext Check(false, "Enter your API key")
+        if (s.provider.id == "custom" && s.model.isBlank()) return@withContext Check(false, "Enter a model name")
+        try {
+            val r = send(s, "Reply with the single word OK.", "OK?", 32, exact = true)
+            Check(true, "Connected · ${r.model.ifBlank { s.model }} answered")
+        } catch (e: java.io.IOException) {
+            Check(false, "Couldn't reach ${s.provider.name}: ${e.message ?: e.javaClass.simpleName}")
+        } catch (e: Exception) {
+            Check(false, e.message ?: "${s.provider.name} didn't answer")
         }
+    }
+
+    /** Words in the ids of models that can't chat (embeddings, speech, images, video). */
+    private val NOT_CHAT = listOf("embed", "tts", "whisper", "transcribe", "dall-e", "gpt-image", "-image", "imagen", "veo", "sora", "audio", "realtime", "moderation", "davinci", "babbage", "aqa")
+
+    /** The models a provider offers this key, for picking one from a list. Empty for the free service. */
+    suspend fun models(s: Setup): List<String> = withContext(Dispatchers.IO) {
+        val bearer = if (s.key.isNotBlank()) mapOf("Authorization" to "Bearer ${s.key}") else emptyMap()
+        val (url, headers) = when (s.provider.id) {
+            "openai" -> "https://api.openai.com/v1/models" to bearer
+            "gemini" -> "https://generativelanguage.googleapis.com/v1beta/openai/models" to bearer
+            "anthropic" -> "https://api.anthropic.com/v1/models?limit=1000" to mapOf("x-api-key" to s.key, "anthropic-version" to ANTHROPIC_VERSION)
+            "openrouter" -> "https://openrouter.ai/api/v1/models" to bearer
+            "custom" -> s.base.trim().trimEnd('/').removeSuffix("/chat/completions") + "/models" to bearer
+            else -> return@withContext emptyList()
+        }
+        val arr = request(s, url, null, headers).optJSONArray("data") ?: JSONArray()
+        (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("id")?.removePrefix("models/")?.takeIf { id -> id.isNotBlank() } }
+            .filterNot { id -> NOT_CHAT.any { id.contains(it, ignoreCase = true) } }
+            .distinct().sorted()
     }
 
     /**
@@ -64,48 +113,50 @@ object Ai {
     const val FREE_PROMPT_CHARS = 13_500
     val promptChars: Int get() = if (isFree) FREE_PROMPT_CHARS else 30_000
 
-    private fun base(): String = when (provider.id) {
+    private const val ANTHROPIC_VERSION = "2026-10-21"
+
+    private fun base(s: Setup): String = when (s.provider.id) {
         "pollinations" -> "https://text.pollinations.ai/openai"
         "openai" -> "https://api.openai.com/v1/chat/completions"
         "gemini" -> "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         "openrouter" -> "https://openrouter.ai/api/v1/chat/completions"
-        else -> Prefs.aiBaseUrl.trim().trimEnd('/').let { if (it.endsWith("/chat/completions")) it else "$it/chat/completions" }
+        else -> s.base.trim().trimEnd('/').let { if (it.endsWith("/chat/completions")) it else "$it/chat/completions" }
     }
 
-    private fun openAiStyle(system: String, user: String, maxTokens: Int): Reply {
+    private fun openAiStyle(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply {
         val body = JSONObject()
-            .put("model", model)
+            .put("model", s.model)
             .put("messages", JSONArray()
                 .put(JSONObject().put("role", "system").put("content", system))
                 .put(JSONObject().put("role", "user").put("content", user)))
         // Reasoning models count their thinking against the limit, so leave room for it.
+        val tokens = if (exact) maxTokens else maxTokens.coerceAtLeast(8000)
         when {
-            isFree -> body.put("referrer", "ark-browser").put("private", true)
-            provider.id == "openai" -> body.put("max_completion_tokens", maxTokens.coerceAtLeast(8000))
-            else -> body.put("max_tokens", maxTokens.coerceAtLeast(8000))
+            s.free -> body.put("referrer", "ark-browser").put("private", true)
+            s.provider.id == "openai" -> body.put("max_completion_tokens", tokens)
+            else -> body.put("max_tokens", tokens)
         }
         val headers = buildMap {
-            val key = Secrets.get(keyName())
-            if (key.isNotBlank() && !isFree) put("Authorization", "Bearer $key")
-            if (provider.id == "openrouter") { put("HTTP-Referer", "https://github.com/visiuun/ark-browser"); put("X-Title", "Ark") }
+            if (s.key.isNotBlank() && !s.free) put("Authorization", "Bearer ${s.key}")
+            if (s.provider.id == "openrouter") { put("HTTP-Referer", "https://github.com/visiuun/ark-browser"); put("X-Title", "Ark") }
         }
-        val json = post(base(), body, headers)
+        val json = request(s, base(s), body, headers)
         val msg = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-        return Reply(msg.optString("content"), json.optString("model", model).ifBlank { model })
+        return Reply(msg.optString("content"), json.optString("model", s.model).ifBlank { s.model })
     }
 
-    private fun anthropic(system: String, user: String, maxTokens: Int): Reply {
+    private fun anthropic(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply {
         val body = JSONObject()
-            .put("model", model)
-            .put("max_tokens", maxTokens.coerceAtLeast(4000))
+            .put("model", s.model)
+            .put("max_tokens", if (exact) maxTokens else maxTokens.coerceAtLeast(4000))
             .put("system", system)
             .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", user)))
             .put("fallbacks", "default")
-        val json = post(
-            "https://api.anthropic.com/v1/messages", body,
+        val json = request(
+            s, "https://api.anthropic.com/v1/messages", body,
             mapOf(
-                "x-api-key" to Secrets.get(keyName()),
-                "anthropic-version" to "2026-10-21",
+                "x-api-key" to s.key,
+                "anthropic-version" to ANTHROPIC_VERSION,
                 "anthropic-beta" to "server-side-fallback-2026-07-01",
             ),
         )
@@ -113,22 +164,22 @@ object Ai {
         val content = json.optJSONArray("content") ?: JSONArray()
         val text = (0 until content.length()).map { content.getJSONObject(it) }
             .filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") }
-        return Reply(text, json.optString("model", model))
+        return Reply(text, json.optString("model", s.model))
     }
 
-    private fun post(url: String, body: JSONObject, headers: Map<String, String>): JSONObject {
+    /** POSTs [body] as JSON, or GETs when it's null; the answer as JSON, or an error in plain words. */
+    private fun request(s: Setup, url: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; doOutput = true
-            connectTimeout = 15_000; readTimeout = 90_000
-            setRequestProperty("Content-Type", "application/json")
+            if (body != null) { requestMethod = "POST"; doOutput = true; setRequestProperty("Content-Type", "application/json") }
+            connectTimeout = 15_000; readTimeout = if (body != null) 90_000 else 20_000
             setRequestProperty("User-Agent", "Ark/${dev.vis.ark.BuildConfig.VERSION_NAME}")
             headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }
         try {
-            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = conn.responseCode
-            if (code == 429) error(if (isFree) "The free AI service is busy. Try again in a few seconds" else "Rate limited by ${provider.name}. Try again shortly")
-            if (code == 401 || code == 403) error("${provider.name} didn't accept your API key")
+            if (code == 429) error(if (s.free) "The free AI service is busy. Try again in a few seconds" else "Rate limited by ${s.provider.name}. Try again shortly")
+            if (code == 401 || code == 403) error("${s.provider.name} didn't accept your API key")
             if (code !in 200..299) {
                 val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
                     ?.let { runCatching { JSONObject(it).optJSONObject("error")?.optString("message") }.getOrNull() }

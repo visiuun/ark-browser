@@ -29,7 +29,7 @@ object Addons {
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.getJSONObject(i)
                 val file = o.optJSONObject("current_version")?.optJSONObject("file") ?: return@mapNotNull null
-                fun text(k: String) = o.opt(k).let { v -> if (v is JSONObject) v.optString(lang).ifBlank { v.optString("en-US").ifBlank { v.keys().asSequence().firstOrNull()?.let { v.optString(it) } ?: "" } } else v?.toString() ?: "" }
+                fun text(k: String) = localized(o.opt(k), lang)
                 val perms = file.optJSONArray("permissions")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty() +
                     file.optJSONArray("host_permissions")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
                 Found(
@@ -38,6 +38,25 @@ object Addons {
                 )
             }.filter { it.xpi.isNotBlank() }
         } finally { c.disconnect() }
+    }
+
+    /**
+     * A translated AMO field in the phone's language. AMO sends {"en-US": "uBlock Origin", "de-DE": null,
+     * "_default": "en-US"}: the phone's language is often there but empty (null, which org.json would turn into
+     * the text "null"), and "_default" names the language to fall back to rather than being text itself.
+     */
+    private fun localized(v: Any?, lang: String): String {
+        if (v !is JSONObject) return if (v is String) v.trim() else ""
+        fun get(k: String) = v.opt(k).let { if (it is String) it.trim() else "" }
+        val keys = v.keys().asSequence().filter { it != "_default" }.toList()
+        val base = lang.substringBefore('-')
+        return sequence {
+            yield(lang)
+            yieldAll(keys.filter { it.equals(lang, true) || it.substringBefore('-').equals(base, true) })
+            v.opt("_default").let { if (it is String) yield(it) }
+            yield("en-US")
+            yieldAll(keys)
+        }.map(::get).firstOrNull { it.isNotEmpty() }.orEmpty()
     }
 
     /** What a permission lets an add-on do, in plain words (the ones worth a second look). Null for harmless ones. */

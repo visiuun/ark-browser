@@ -56,8 +56,12 @@ object Downloads {
         var written by mutableLongStateOf(written)
         var uri: String? = uri
         var state by mutableStateOf(state)
+        /** Bytes a second, smoothed over the last few seconds; 0 until there's enough to measure, and while not running. */
+        var rate by mutableLongStateOf(0L)
         @Volatile var cancel = false
         val progress: Float get() = if (total > 0) (written.toFloat() / total).coerceIn(0f, 1f) else -1f
+        /** Seconds until done at the current speed, or null when the size or the speed isn't known. */
+        val secondsLeft: Long? get() = if (total > 0 && rate > 0 && written < total) (total - written + rate - 1) / rate else null
         /** Only an http(s) address can be fetched again; a PDF of a page or a blob can't. */
         val resumable get() = url.startsWith("http") && profile == 0
         /** The browser profile it was started in; only Personal's cookies reach the engine's own fetcher. */
@@ -184,18 +188,31 @@ object Downloads {
                     body.use { input ->
                         val buf = ByteArray(64 * 1024)
                         var last = 0L
+                        // Speed: bytes over each second or so, smoothed so one slow or fast moment doesn't make it jump.
+                        var sampleAt = System.nanoTime()
+                        var sampleBytes = d.written
+                        var smooth = 0.0
+                        d.rate = 0
                         while (!d.cancel) {
                             val n = input.read(buf); if (n < 0) break
                             o.write(buf, 0, n)
                             val w = d.written + n
                             d.written = w
+                            val t = System.nanoTime()
+                            if (t - sampleAt >= 1_000_000_000L) {
+                                val now = (w - sampleBytes) * 1e9 / (t - sampleAt)
+                                smooth = if (smooth == 0.0) now else smooth * 0.7 + now * 0.3
+                                d.rate = smooth.toLong()
+                                sampleAt = t; sampleBytes = w
+                            }
                             val now = System.currentTimeMillis()
                             if (now - last > 400) {
                                 last = now
-                                Notifier.progress(ctx, d.id, d.name, d.progress)
+                                Notifier.progress(ctx, d.id, d.name, d.progress, speedText(ctx, d))
                                 main.post { persistActive() }
                             }
                         }
+                        d.rate = 0
                     }
                 }
                 if (d.cancel) {
@@ -234,6 +251,20 @@ object Downloads {
     }
 
     fun pause(d: Active) { d.cancel = true }
+
+    /** "1.5 MB/s · 3 min left", or "" until the speed is known. */
+    fun speedText(ctx: Context, d: Active): String {
+        if (d.rate <= 0) return ""
+        val speed = android.text.format.Formatter.formatShortFileSize(ctx, d.rate) + "/s"
+        val left = d.secondsLeft ?: return speed
+        val time = when {
+            left < 60 -> "${left.coerceAtLeast(1)} s left"
+            left < 3_600 -> "${(left + 30) / 60} min left"
+            left < 86_400 -> "${left / 3_600} h ${(left % 3_600) / 60} min left"
+            else -> "${left / 86_400} d ${(left % 86_400) / 3_600} h left"
+        }
+        return "$speed · $time"
+    }
 
     /**
      * Carries on from the bytes already saved, asking the site for the rest (HTTP Range). A site that sends the
@@ -317,10 +348,11 @@ object Notifier : WebNotificationDelegate {
 
     private fun nm() = ctx.getSystemService(NotificationManager::class.java)
 
-    fun progress(c: Context, id: Long, name: String, p: Float) {
+    fun progress(c: Context, id: Long, name: String, p: Float, detail: String = "") {
         ensureChannels(c); if (!allowed()) return
         val n = NotificationCompat.Builder(ctx, DL).setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(name).setOnlyAlertOnce(true).setOngoing(true)
+            .apply { if (detail.isNotEmpty()) setContentText(detail) }
             .setProgress(100, (p * 100).toInt().coerceAtLeast(0), p < 0).build()
         nm().notify(id.toInt(), n)
     }

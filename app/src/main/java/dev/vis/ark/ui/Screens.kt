@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Passwords }
+enum class Screen { None, Settings, History, Downloads, Extensions, Passwords, Ai }
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -114,7 +116,6 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
     var fireOnDialog by remember { mutableStateOf(false) }
     var fireproofDialog by remember { mutableStateOf(false) }
     var burnDialog by remember { mutableStateOf(false) }
-    var aiDialog by remember { mutableStateOf(false) }
     var profilesDialog by remember { mutableStateOf(false) }
     var backupDialog by remember { mutableStateOf(false) }
     var appsDialog by remember { mutableStateOf(false) }
@@ -280,7 +281,7 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
             item {
                 val p = dev.vis.ark.browser.Ai.provider
-                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 3) { aiDialog = true }
+                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 3) { onOpen(Screen.Ai) }
             }
             item { ToggleRow("Browse for me", Prefs.browseForMe, 2, 3, "A button in search that reads the top results and answers with sources") { Prefs.browseForMe = it } }
 
@@ -467,7 +468,6 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
         confirmButton = { TextButton({ dohDialog = false }) { Text("Done") } },
     )
 
-    if (aiDialog) AiProviderDialog { aiDialog = false }
     if (backupDialog) BackupDialog(activity) { backupDialog = false }
     if (appsDialog) AlertDialog(
         onDismissRequest = { appsDialog = false },
@@ -583,8 +583,26 @@ private fun BackupDialog(activity: MainActivity, onDone: () -> Unit) {
     )
 }
 
+/** Decoded profile pictures, by file and the time it was set, so lists don't decode them again. */
+private val avatarCache = HashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
+/** Where a picture just picked waits until the profile is saved. */
+private const val PENDING_PHOTO = -1
+
+/** The profile's picture if it has one, otherwise its initial on its colour. [fileId] picks another picture file (a pending one). */
 @Composable
-internal fun ProfileAvatar(p: dev.vis.ark.data.Profiles.Profile, size: androidx.compose.ui.unit.Dp) {
+internal fun ProfileAvatar(p: dev.vis.ark.data.Profiles.Profile, size: androidx.compose.ui.unit.Dp, fileId: Int = p.id) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val cacheKey = "$fileId@${p.photo}"
+    val img by androidx.compose.runtime.produceState(if (p.photo == 0L) null else avatarCache[cacheKey], cacheKey) {
+        if (p.photo != 0L && value == null) value = withContext(Dispatchers.IO) {
+            val f = dev.vis.ark.data.Profiles.photoFile(ctx, fileId)
+            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() else null
+        }?.also { avatarCache[cacheKey] = it }
+    }
+    img?.let {
+        androidx.compose.foundation.Image(it, null, Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        return
+    }
     val c = androidx.compose.ui.graphics.Color(p.color)
     Box(Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()).background(c), contentAlignment = Alignment.Center) {
         Text(p.name.firstOrNull()?.uppercase() ?: "?", color = if (c.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
@@ -634,11 +652,42 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
         val p = editing
         var name by remember { mutableStateOf(p?.name ?: "") }
         var color by remember { mutableStateOf(p?.color ?: PROFILE_COLORS[P.list.size % PROFILE_COLORS.size]) }
+        // The picture as it will be saved: [photo] is its time (0 = none); [pending] means a new one waits in PENDING_PHOTO.
+        var photo by remember { mutableStateOf(p?.photo ?: 0L) }
+        var pending by remember { mutableStateOf(false) }
+        var loadingPhoto by remember { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            loadingPhoto = true
+            scope.launch {
+                val t = withContext(Dispatchers.IO) { P.importPhoto(activity, PENDING_PHOTO, uri) }
+                loadingPhoto = false
+                if (t != null) { photo = t; pending = true } else Browser.host?.snack("Couldn't open that picture")
+            }
+        }
+        val close = { if (pending) P.removePhoto(activity, PENDING_PHOTO); adding = false; editing = null }
         AlertDialog(
-            onDismissRequest = { adding = false; editing = null },
+            onDismissRequest = close,
             title = { Text(if (p == null) "New profile" else "Edit profile") },
             text = {
                 Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
+                        val shown = (p ?: dev.vis.ark.data.Profiles.Profile(PENDING_PHOTO, "", color)).copy(name = name, color = color, photo = photo)
+                        Box(contentAlignment = Alignment.Center) {
+                            ProfileAvatar(shown, 64.dp, fileId = if (pending) PENDING_PHOTO else shown.id)
+                            if (loadingPhoto) androidx.compose.material3.LoadingIndicator(Modifier.size(40.dp))
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            TextButton(enabled = !loadingPhoto, onClick = {
+                                pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }) { MIcon(Sym.Image, null); Spacer(Modifier.width(6.dp)); Text(if (photo == 0L) "Add picture" else "Change picture") }
+                            if (photo != 0L) TextButton(enabled = !loadingPhoto, onClick = { photo = 0L; pending = false }) {
+                                MIcon(Sym.Delete, null); Spacer(Modifier.width(6.dp)); Text("Remove picture")
+                            }
+                        }
+                    }
                     OutlinedTextField(name, { name = it.take(24) }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Name") }, placeholder = { Text("Work, School, Kids…") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
                         PROFILE_COLORS.forEach { c ->
@@ -651,14 +700,25 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                 }
             },
             confirmButton = {
-                TextButton(enabled = name.isNotBlank(), onClick = {
-                    if (p == null) P.add(name, color) else P.update(p.copy(name = name.trim(), color = color))
+                TextButton(enabled = name.isNotBlank() && !loadingPhoto, onClick = {
+                    val saved = p?.copy(name = name.trim(), color = color) ?: P.add(name, color)
+                    if (saved != null) {
+                        val pendingFile = P.photoFile(activity, PENDING_PHOTO)
+                        val stamp = when {
+                            pending && pendingFile.renameTo(P.photoFile(activity, saved.id).also { it.delete() }) -> photo
+                            pending -> 0L
+                            photo == 0L -> { P.removePhoto(activity, saved.id); 0L }
+                            else -> photo
+                        }
+                        P.update(saved.copy(photo = stamp))
+                    }
+                    pending = false
                     adding = false; editing = null
                 }) { Text(if (p == null) "Create" else "Save") }
             },
             dismissButton = {
-                if (p != null && p.id != 0 && p.id != Prefs.profile) TextButton({ deleting = p; editing = null }) { Text("Delete", color = cs.error) }
-                else TextButton({ adding = false; editing = null }) { Text("Cancel") }
+                if (p != null && p.id != 0 && p.id != Prefs.profile) TextButton({ close(); deleting = p }) { Text("Delete", color = cs.error) }
+                else TextButton(close) { Text("Cancel") }
             },
         )
     }
@@ -717,60 +777,159 @@ private fun Swatch(color: androidx.compose.ui.graphics.Color, name: String, sele
     }
 }
 
-/** Pick the AI behind Summarize and Browse for me: free by default, or your own key. */
+/** Pick the AI behind Summarize and Browse for me: free by default, or your own key, checked before it's saved. */
 @Composable
-private fun AiProviderDialog(onDone: () -> Unit) {
+fun AiProviderScreen(onBack: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val Ai = dev.vis.ark.browser.Ai
     var id by remember { mutableStateOf(Prefs.aiProvider) }
-    val p = dev.vis.ark.browser.Ai.providers.first { it.id == id }
-    var key by remember(id) { mutableStateOf(dev.vis.ark.data.Secrets.get(dev.vis.ark.browser.Ai.keyName(id))) }
+    val p = Ai.providers.first { it.id == id }
+    var key by remember(id) { mutableStateOf(dev.vis.ark.data.Secrets.get(Ai.keyName(id))) }
     var model by remember(id) { mutableStateOf(if (id == Prefs.aiProvider) Prefs.aiModel else "") }
     var base by remember { mutableStateOf(Prefs.aiBaseUrl) }
+    var showKey by remember { mutableStateOf(false) }
+    // The result of the last check, and the model list, belong to what was typed when they ran.
+    var check by remember(id, key, base, model) { mutableStateOf<dev.vis.ark.browser.Ai.Check?>(null) }
+    var checking by remember(id, key, base, model) { mutableStateOf(false) }
+    var models by remember(id, key, base) { mutableStateOf<List<String>?>(null) }
+    var loadingModels by remember(id, key, base) { mutableStateOf(false) }
+    var modelsError by remember(id, key, base) { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val setup = dev.vis.ark.browser.Ai.Setup(id, key, base, model)
     val ok = when (id) {
         "pollinations" -> true
         "custom" -> base.trim().startsWith("http") && model.isNotBlank()
         else -> key.isNotBlank()
     }
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text("AI provider") },
-        text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                dev.vis.ark.browser.Ai.providers.forEach { o ->
-                    Row(Modifier.fillMaxWidth().clip(CircleShape).selectable(selected = id == o.id, role = androidx.compose.ui.semantics.Role.RadioButton) { id = o.id }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(id == o.id, null); Spacer(Modifier.width(10.dp)); Text(o.name)
+    val save = {
+        Prefs.aiProvider = id; Prefs.aiModel = model; Prefs.aiBaseUrl = base
+        if (id != "pollinations") dev.vis.ark.data.Secrets.put(Ai.keyName(id), key)
+        Browser.host?.snack("AI provider saved")
+        onBack()
+    }
+    FullScreen("AI provider", onBack, actions = { TextButton(enabled = ok, onClick = save) { Text("Save") } }) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(horizontal = 16.dp).imePadding().navigationBarsPadding().padding(bottom = 32.dp),
+        ) {
+            Text(
+                "Summarize and Browse for me use this. Pages are only sent when you ask, and never from private tabs.",
+                style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            SectionLabel("Service")
+            Ai.providers.forEachIndexed { i, o ->
+                Surface(shape = segmentShape(i, Ai.providers.size), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().selectable(selected = id == o.id, role = androidx.compose.ui.semantics.Role.RadioButton) { id = o.id; showKey = false }
+                            .heightIn(min = 56.dp).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(id == o.id, null); Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(o.name, style = MaterialTheme.typography.titleMedium)
+                            if (o.id == "pollinations") Text("No account or key · can be slow when busy", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
                     }
                 }
-                if (id == "pollinations") Text(
-                    "Free and open source, no account or key. It can be slow or busy at times.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
-                ) else {
-                    if (id == "custom") OutlinedTextField(
-                        base, { base = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Server address") },
-                        placeholder = { Text("https://my-server/v1") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
-                    )
+            }
+            if (id != "pollinations") {
+                SectionLabel(if (id == "custom") "Server" else "Your ${p.name} account")
+                if (id == "custom") OutlinedTextField(
+                    base, { base = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Server address") },
+                    placeholder = { Text("https://my-server/v1") }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = ImeAction.Next),
+                )
+                OutlinedTextField(
+                    key, { key = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("API key") },
+                    placeholder = { Text(p.keyHint) }, modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = if (showKey) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Next),
+                    trailingIcon = {
+                        if (key.isNotEmpty()) IconButton({ showKey = !showKey }) { MIcon(if (showKey) Sym.VisibilityHidden else Sym.Visibility, if (showKey) "Hide key" else "Show key") }
+                    },
+                    supportingText = { Text("Stays on this phone, encrypted. Only sent to ${if (id == "custom") "this server" else p.name}.") },
+                )
+                Box {
                     OutlinedTextField(
-                        key, { key = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("API key") },
-                        placeholder = { Text(p.keyHint) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        model, { model = it.trim(); menu = true }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Model") },
+                        placeholder = { Text(p.defaultModel.ifBlank { "model name" }) },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        trailingIcon = {
+                            if (!models.isNullOrEmpty()) IconButton({ menu = !menu }) { MIcon(if (menu) Sym.KeyboardArrowUp else Sym.KeyboardArrowDown, if (menu) "Hide models" else "Show models") }
+                        },
+                        supportingText = {
+                            Text(
+                                when {
+                                    modelsError != null -> modelsError!!
+                                    models != null -> "${models!!.size} models · type to filter"
+                                    p.defaultModel.isNotBlank() -> "Leave empty for ${p.defaultModel}"
+                                    else -> "The model's name on your server"
+                                },
+                                color = if (modelsError != null) cs.error else cs.onSurfaceVariant,
+                            )
+                        },
                     )
-                    OutlinedTextField(
-                        model, { model = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Model") },
-                        placeholder = { Text(p.defaultModel.ifBlank { "model name" }) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        supportingText = { Text("Your key stays on this phone, encrypted.") },
-                    )
+                    val shown = models.orEmpty().let { all -> if (model.isBlank() || all.any { it == model }) all else all.filter { it.contains(model, ignoreCase = true) } }.take(200)
+                    // Not focusable, so the keyboard stays up and typing keeps filtering the list.
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = menu && shown.isNotEmpty(), onDismissRequest = { menu = false },
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                        modifier = Modifier.heightIn(max = 320.dp),
+                    ) {
+                        shown.forEach { m ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(m, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                onClick = { model = m; menu = false },
+                                trailingIcon = if (m == model) ({ MIcon(Sym.Check, null, tint = cs.primary) }) else null,
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    FilledTonalButton(
+                        enabled = !loadingModels && (if (id == "custom") base.trim().startsWith("http") else key.isNotBlank() || id == "openrouter"),
+                        onClick = {
+                            loadingModels = true; modelsError = null
+                            scope.launch {
+                                val r = runCatching { Ai.models(setup) }
+                                loadingModels = false
+                                r.onSuccess { models = it; if (it.isEmpty()) modelsError = "No models found" else menu = true }
+                                    .onFailure { modelsError = "Couldn't load models: ${it.message ?: it.javaClass.simpleName}" }
+                            }
+                        },
+                    ) { MIcon(Sym.FormatListBulleted, null); Spacer(Modifier.width(8.dp)); Text(if (loadingModels) "Loading…" else "Find models") }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(enabled = ok, onClick = {
-                Prefs.aiProvider = id; Prefs.aiModel = model; Prefs.aiBaseUrl = base
-                if (id != "pollinations") dev.vis.ark.data.Secrets.put(dev.vis.ark.browser.Ai.keyName(id), key)
-                onDone()
-            }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onDone) { Text("Cancel") } },
-    )
+            SectionLabel("Check")
+            Surface(shape = RoundedCornerShape(rd(28.dp)), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val c = check
+                    when {
+                        checking -> androidx.compose.material3.LoadingIndicator(Modifier.size(32.dp))
+                        c != null -> MIcon(if (c.ok) Sym.Check else Sym.Close, null, tint = if (c.ok) cs.primary else cs.error)
+                        else -> MIcon(Sym.Bolt, null, tint = cs.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Text(
+                        when {
+                            checking -> "Asking ${p.name}…"
+                            c != null -> c.message
+                            else -> "Send one tiny request to make sure the ${if (id == "pollinations") "service" else "key and model"} work."
+                        },
+                        style = MaterialTheme.typography.bodyMedium, color = if (c != null && !c.ok && !checking) cs.error else cs.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalButton(enabled = !checking, onClick = {
+                        checking = true
+                        scope.launch { val r = Ai.check(setup); check = r; checking = false }
+                    }) { Text("Check") }
+                }
+            }
+            androidx.compose.material3.Button(enabled = ok, onClick = save, modifier = Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 52.dp)) { Text("Save") }
+        }
+    }
 }
 
 /** Turning fire mode on: say plainly what will be lost, and let the user keep the sites they're signed in to. */
@@ -1044,7 +1203,7 @@ fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
                                     val size = android.text.format.Formatter.formatShortFileSize(activity, d.written) +
                                         (if (d.total > 0) " of " + android.text.format.Formatter.formatShortFileSize(activity, d.total) else "")
                                     Text(
-                                        when (d.state) { Downloads.State.Running -> size; Downloads.State.Paused -> "Paused · $size"; Downloads.State.Failed -> "Stopped · $size" },
+                                        when (d.state) { Downloads.State.Running -> Downloads.speedText(activity, d).let { if (it.isEmpty()) size else "$size · $it" }; Downloads.State.Paused -> "Paused · $size"; Downloads.State.Failed -> "Stopped · $size" },
                                         style = MaterialTheme.typography.bodySmall, color = if (d.state == Downloads.State.Failed) cs.error else cs.onSurfaceVariant,
                                     )
                                 }
@@ -1155,8 +1314,8 @@ fun ExtensionsScreen(onBack: () -> Unit) {
                             else MIcon(Sym.Extension, null, tint = cs.primary)
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(f.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(f.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(f.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     (if (f.rating > 0) "★ %.1f · ".format(f.rating) else "") + "%,d users".format(f.users),
                                     style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,

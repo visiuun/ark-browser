@@ -81,4 +81,6 @@ object Sym {
     const val MoreVert = "\uE5D4" // more_vert
     const val Widgets = "\uE1BD" // widgets
     const val AccountCircle = "\uF20B" // account_circle
+    const val Visibility = "\uE8F4" // visibility
+    const val VisibilityHidden = "\uE8F5" // visibility_off
 }
