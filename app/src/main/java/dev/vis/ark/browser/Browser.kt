@@ -345,6 +345,34 @@ object Browser {
         saveClosed()
     }
 
+    /** Removes recently closed tab entries archived at or after [cutoffMs] (or all when [cutoffMs] <= 0). */
+    fun forgetClosedSince(cutoffMs: Long) {
+        if (cutoffMs <= 0L) { forgetClosed(); return }
+        val iter = closed.iterator()
+        while (iter.hasNext()) {
+            val c = iter.next()
+            if (c.at >= cutoffMs) {
+                SessionStore.deleteState(c.id)
+                iter.remove()
+            }
+        }
+        saveClosed()
+    }
+
+    /** Closes open tabs (normal and private) used at or after [cutoffMs] without archiving them to closed tabs. */
+    fun closeSince(cutoffMs: Long) {
+        val targets = if (cutoffMs <= 0L) tabs.toList() else tabs.filter { it.lastUsed >= cutoffMs }
+        targets.forEach { t ->
+            Media.tabClosed(t); Listen.tabChanged(t); SummaryChat.clearTab(t.id)
+            SessionStore.dropThumb(t.id); SessionStore.deleteState(t.id)
+            runCatching { t.session?.close() }; t.session = null; t.port = null
+            tabs.remove(t)
+        }
+        if (current !in tabs) current = tabs.lastOrNull()
+        viewEpoch++
+        save()
+    }
+
     /** A second tab on the same page, with the same back/forward history. */
     fun duplicate(t: Tab): Tab {
         val n = Tab(nextId++, t.private, t.url, initialTitle = t.title)
@@ -364,7 +392,7 @@ object Browser {
         val wasCurrent = t === current
         tabs.removeAt(idx)
         val title = t.title; val priv = t.private
-        Media.tabClosed(t); Listen.tabChanged(t)
+        Media.tabClosed(t); Listen.tabChanged(t); SummaryChat.clearTab(t.id)
         val entry = archive(t)
         t.session?.close(); t.session = null; t.port = null
         if (wasCurrent) {
@@ -380,7 +408,7 @@ object Browser {
     fun closeAll(private: Boolean, undoable: Boolean = true) {
         val gone = tabs.filter { it.private == private }
         val entries = gone.mapNotNull { t ->
-            Media.tabClosed(t)
+            Media.tabClosed(t); SummaryChat.clearTab(t.id)
             val c = archive(t)
             t.session?.close(); t.session = null; t.port = null
             tabs.remove(t)
@@ -403,6 +431,7 @@ object Browser {
         if (id == dev.vis.ark.data.Prefs.profile) return
         saveNow(sync = true)
         tabs.forEach { Media.tabClosed(it); Listen.tabChanged(it); runCatching { it.session?.close() } }
+        SummaryChat.clearAll()
         dismissPrompts()
         tabs.clear(); closed.clear()
         current = null
@@ -418,6 +447,7 @@ object Browser {
     /** Fire mode: drop every tab (normal and private) and the saved tab list, with no undo. */
     fun wipeTabs() {
         tabs.forEach { runCatching { it.session?.close() } }
+        SummaryChat.clearAll()
         tabs.clear()
         closed.clear()
         dismissPrompts()

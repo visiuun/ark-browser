@@ -43,10 +43,19 @@ object Net {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     // ---------- Suggestions ----------
-    suspend fun suggestions(q: String): List<String> = runCatching {
-        val arr = JSONArray(get("https://duckduckgo.com/ac/?type=list&q=${enc(q)}"))
-        val list = arr.getJSONArray(1)
-        (0 until list.length()).map { list.getString(it) }.take(6)
+    suspend fun suggestions(q: String, customTemplate: String? = null): List<String> = runCatching {
+        val url = customTemplate?.trim()?.takeIf { it.contains("%s") && (it.startsWith("https://", true) || it.startsWith("http://localhost", true)) }
+            ?.replace("%s", enc(q))
+            ?: "https://duckduckgo.com/ac/?type=list&q=${enc(q)}"
+        val raw = get(url).trim()
+        if (raw.startsWith("[")) {
+            val arr = JSONArray(raw)
+            val list = if (arr.length() > 1 && arr.optJSONArray(1) != null) arr.getJSONArray(1) else arr
+            (0 until list.length()).mapNotNull { i ->
+                list.optString(i).takeIf { it.isNotBlank() }
+                    ?: list.optJSONObject(i)?.optString("phrase")?.takeIf { it.isNotBlank() }
+            }.distinct().take(6)
+        } else emptyList()
     }.getOrDefault(emptyList())
 
     // ---------- Weather ----------
@@ -221,6 +230,14 @@ object Net {
         images.evictAll(); failed.clear(); feeds.clear()
         val d = dir ?: return
         scope.launch { runCatching { d.listFiles()?.forEach { it.delete() } } }
+    }
+
+    /** Clears Ark's own disk cache files modified at or after [cutoffMs] (or all when [cutoffMs] <= 0). */
+    fun clearDiskSince(cutoffMs: Long) {
+        if (cutoffMs <= 0L) { clearDisk(); return }
+        images.evictAll(); failed.clear(); feeds.clear()
+        val d = dir ?: return
+        scope.launch { runCatching { d.listFiles()?.forEach { f -> if (f.lastModified() >= cutoffMs) f.delete() } } }
     }
 
     fun trimMemory() = images.evictAll()

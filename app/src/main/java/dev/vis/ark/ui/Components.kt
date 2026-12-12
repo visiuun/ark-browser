@@ -319,3 +319,28 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 8.dp, top = 22.dp, bottom = 10.dp).semantics { heading() }
     )
 }
+
+/** Shared Ark vertical gradient used on the Tab Switcher and Home screens; adapts to light, dark, OLED, and accent themes. */
+@Composable
+fun Modifier.arkGradientBackground(privateMode: Boolean = false): Modifier {
+    val cs = MaterialTheme.colorScheme
+    return this
+        .background(cs.surface)
+        .background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(
+                    if (privateMode) cs.tertiaryContainer else cs.primaryContainer.copy(alpha = 0.55f),
+                    cs.surface,
+                    if (privateMode) cs.tertiaryContainer.copy(alpha = 0.6f) else cs.secondaryContainer.copy(alpha = 0.5f),
+                ),
+            ),
+        )
+}
+
+/** DialogProperties that enforce FLAG_SECURE on dialogs when screenshot restriction is enabled. */
+fun arkDialogProperties(dismissOnBackPress: Boolean = true, dismissOnClickOutside: Boolean = true) =
+    androidx.compose.ui.window.DialogProperties(
+        dismissOnBackPress = dismissOnBackPress,
+        dismissOnClickOutside = dismissOnClickOutside,
+        securePolicy = if (dev.vis.ark.data.Prefs.blockScreenshots) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit,
+    )

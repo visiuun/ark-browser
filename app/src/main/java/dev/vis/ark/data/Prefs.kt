@@ -69,7 +69,9 @@ object Prefs {
 
     // Search
     var searchEngine by Pref("searchEngine", "duckduckgo")
+    var customSearchEngines by Pref("customSearchEngines", "[]")
     var suggestions by Pref("suggestions", true)
+    var autoOpenKeyboard by Pref("autoOpenKeyboard", true)
 
     // Home
     var homeMode by Pref("homeMode", 0)            // 0 Ark home, 1 blank (logo), 2 a page
@@ -95,6 +97,8 @@ object Prefs {
     var forget by Pref("forget", false)            // fire mode: erase everything (but fireproofed sites) whenever Ark closes
     var fireAsk by Pref("fireAsk", true)           // offer to fireproof a site after signing in to it
     var appLock by Pref("appLock", false)          // fingerprint / face / screen lock to open Ark
+    var blockScreenshots by Pref("blockScreenshots", false) // FLAG_SECURE screen capture protection
+    var clearTimeRange by Pref("clearTimeRange", 1) // 0: 15m, 1: 1h, 2: 24h, 3: 7d, 4: 4w, 5: all time
 
     // Passwords & autofill
     var arkPasswords by Pref("arkPasswords", true)     // false: Ark's own password manager is off, another app (Bitwarden…) fills through Android autofill
@@ -124,6 +128,7 @@ object Prefs {
     var aiModel by Pref("aiModel", "")              // blank: the provider's default model
     var aiBaseUrl by Pref("aiBaseUrl", "")          // "Other (OpenAI-compatible)" endpoint
     var browseForMe by Pref("browseForMe", true)    // "Browse for me" button in the search sheet
+    var pinchToSummarize by Pref("pinchToSummarize", true) // two-finger pinch-in gesture on webpages opens Summarize
 
     // Tabs
     var sleepAfter by Pref("sleepAfter", 1)        // put idle tabs to sleep after: 0 five minutes, 1 half an hour, 2 two hours, 3 never

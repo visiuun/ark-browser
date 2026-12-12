@@ -131,6 +131,7 @@ class PwaActivity : ComponentActivity(), Host {
         tab = t
         Browser.openStandalone(t, t.url)
         locked = Prefs.appLock
+        applyWindowSecurity()
 
         setContent {
             ArkTheme {
@@ -186,7 +187,18 @@ class PwaActivity : ComponentActivity(), Host {
         }
     }
 
-    override fun onResume() { super.onResume(); Browser.host = this; tab?.session?.setActive(true) }
+    private fun applyWindowSecurity() {
+        if (Prefs.blockScreenshots) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(!Prefs.appLock && !Prefs.blockScreenshots)
+        }
+    }
+
+    override fun onResume() { super.onResume(); applyWindowSecurity(); Browser.host = this; tab?.session?.setActive(true) }
 
     override fun onStart() {
         super.onStart()

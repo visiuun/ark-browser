@@ -85,16 +85,7 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
     Box(
         Modifier
             .fillMaxSize()
-            .background(cs.surface)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        if (privateMode) cs.tertiaryContainer else cs.primaryContainer.copy(alpha = 0.55f),
-                        cs.surface,
-                        if (privateMode) cs.tertiaryContainer.copy(alpha = 0.6f) else cs.secondaryContainer.copy(alpha = 0.5f),
-                    )
-                )
-            )
+            .arkGradientBackground(privateMode)
             .clickable(interactionSource = null, indication = null) {}
     ) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -285,6 +276,7 @@ private fun SpaceDialog(sp: dev.vis.ark.data.Spaces.Space?, onDone: () -> Unit) 
             if (sp != null) androidx.compose.material3.TextButton(onClick = { dev.vis.ark.data.Spaces.delete(sp.id); onDone() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             else androidx.compose.material3.TextButton(onClick = onDone) { Text("Cancel") }
         },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -309,6 +301,7 @@ private fun MoveToSpaceDialog(t: Tab, onDone: () -> Unit) {
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 

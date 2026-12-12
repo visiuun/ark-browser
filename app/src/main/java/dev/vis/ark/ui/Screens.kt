@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -64,7 +65,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,14 +93,16 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Passwords, Ai }
+enum class Screen {
+    None, Settings, History, ClearData, Downloads, Extensions, Passwords, Ai, SearchEngine, SecureDns, Backup, Summary
+}
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { MIcon(Sym.ArrowBack, "Back") }
+            IconButton(onClick = onBack, modifier = Modifier.testTag("screen_back_button")) { MIcon(Sym.ArrowBack, "Back") }
             Spacer(Modifier.weight(1f))
             actions()
         }
@@ -109,24 +114,29 @@ fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Uni
 // ======================================================================= Settings
 
 @Composable
-fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
-    var engineDialog by remember { mutableStateOf(false) }
-    var dohDialog by remember { mutableStateOf(false) }
-    var clearDialog by remember { mutableStateOf(false) }
+fun SettingsScreen(
+    activity: MainActivity,
+    onBack: () -> Unit,
+    onOpen: (Screen) -> Unit,
+    onCloseAll: () -> Unit = onBack,
+) {
     var fireOnDialog by remember { mutableStateOf(false) }
     var fireproofDialog by remember { mutableStateOf(false) }
     var burnDialog by remember { mutableStateOf(false) }
     var profilesDialog by remember { mutableStateOf(false) }
-    var backupDialog by remember { mutableStateOf(false) }
     var appsDialog by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
+    val listState = rememberLazyListState()
     fun apply() = Engine.applySettings()
-    LaunchedEffect(Unit) { Engine.refreshExtensions() }
+    LaunchedEffect(Unit) {
+        Search.loadCustom()
+        Engine.refreshExtensions()
+    }
 
     FullScreen("Settings", onBack) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp), modifier = Modifier.navigationBarsPadding()) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp), modifier = Modifier.navigationBarsPadding()) {
             if (updatePending()) {
-                item { UpdateCard(onOpenPage = { Browser.open(it, inNewTab = true); onBack() }) }
+                item { UpdateCard(onOpenPage = { Browser.open(it, inNewTab = true); onCloseAll() }) }
                 item { Spacer(Modifier.height(12.dp)) }
             }
             item {
@@ -224,8 +234,17 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
 
             item { SectionLabel("Search") }
-            item { ClickRow("Search engine", Search.engine.name, 0, 2) { engineDialog = true } }
-            item { ToggleRow("Search suggestions", Prefs.suggestions, 1, 2, "From DuckDuckGo autocomplete; never in private tabs") { Prefs.suggestions = it } }
+            item { ClickRow("Search engine", Search.engine.name, 0, 3) { onOpen(Screen.SearchEngine) } }
+            item { ToggleRow("Search suggestions", Prefs.suggestions, 1, 3, "Autocomplete suggestions while typing; never in private tabs") { Prefs.suggestions = it } }
+            item {
+                ToggleRow(
+                    "Auto-open keyboard",
+                    Prefs.autoOpenKeyboard,
+                    2,
+                    3,
+                    "Automatically open the search interface and keyboard when launching Ark Browser",
+                ) { Prefs.autoOpenKeyboard = it }
+            }
 
             item { SectionLabel("Home") }
             item {
@@ -268,30 +287,50 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             item {
                 ClickRow("Filters & allowed sites", "Choose filter lists, allow ads on sites you support", 1, 2) {
                     val url = Engine.adBlocker?.metaData?.optionsPageUrl
-                    if (url != null) { Browser.newTab(url); onBack() } else Browser.host?.snack("Turn on the ad blocker first")
+                    if (url != null) { Browser.newTab(url); onCloseAll() } else Browser.host?.snack("Turn on the ad blocker first")
                 }
             }
 
             item { SectionLabel("AI") }
             item {
                 ToggleRow(
-                    "AI answers & summaries", Prefs.aiSummary == 1, 0, 3,
+                    "AI answers & summaries", Prefs.aiSummary == 1, 0, 4,
                     "Sends a page's text to your AI provider when you tap Summarize or Browse for me. Off: summaries are made on your device. Never used in private tabs.",
                 ) { Prefs.aiSummary = if (it) 1 else 2 }
             }
             item {
                 val p = dev.vis.ark.browser.Ai.provider
-                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 3) { onOpen(Screen.Ai) }
+                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 4) { onOpen(Screen.Ai) }
             }
-            item { ToggleRow("Browse for me", Prefs.browseForMe, 2, 3, "A button in search that reads the top results and answers with sources") { Prefs.browseForMe = it } }
+            item { ToggleRow("Browse for me", Prefs.browseForMe, 2, 4, "A button in search that reads the top results and answers with sources") { Prefs.browseForMe = it } }
+            item {
+                ToggleRow(
+                    "Pinch to summarize",
+                    Prefs.pinchToSummarize,
+                    3,
+                    4,
+                    "Pinch inward with two fingers on any webpage to open Summarize",
+                ) { Prefs.pinchToSummarize = it }
+            }
 
             item { SectionLabel("Privacy & security") }
             item { ChoiceGroup("Tracking protection", listOf("Off", "Standard", "Strict"), Prefs.etp, index = 0, count = 6) { Prefs.etp = it; apply() } }
             item { ToggleRow("HTTPS-only mode", Prefs.httpsOnly, 1, 6, "Upgrade every connection to HTTPS") { Prefs.httpsOnly = it; apply() } }
             item { ToggleRow("Global Privacy Control", Prefs.gpc, 2, 6, "Tell sites not to sell or share your data") { Prefs.gpc = it; apply() } }
             item { ToggleRow("Safe Browsing", Prefs.safeBrowsing, 3, 6, "Warn about phishing and malware") { Prefs.safeBrowsing = it; apply() } }
-            item { ClickRow("Secure DNS (DNS over HTTPS)", Engine.dohName(), 4, 6) { dohDialog = true } }
-            item { ClickRow("Clear browsing data", "History, cookies, cache, permissions", 5, 6) { clearDialog = true } }
+            item { ClickRow("Secure DNS (DNS over HTTPS)", Engine.dohName(), 4, 6) { onOpen(Screen.SecureDns) } }
+            item {
+                ToggleRow(
+                    "Screenshot restriction",
+                    Prefs.blockScreenshots,
+                    5,
+                    6,
+                    "Prevent screenshots, screen recordings, and supported screen sharing from capturing browser content",
+                ) { on ->
+                    Prefs.blockScreenshots = on
+                    activity.applyWindowSecurity()
+                }
+            }
 
             item { SectionLabel("Forget & lock") }
             val fireRows = if (Prefs.forget) 5 else 2
@@ -315,13 +354,13 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
                     "Fingerprint, face or your screen lock to open Ark. Hides Ark's preview in Recents on Android 13+.",
                 ) { on ->
                     if (!on) {
-                        Prefs.appLock = false; activity.applyRecentsPrivacy()
+                        Prefs.appLock = false; activity.applyWindowSecurity()
                     } else if (!activity.canAuthenticate()) {
                         Browser.host?.snack("Set up a screen lock or fingerprint in Android settings first", "Settings") {
                             runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }
                         }
                     } else activity.authenticate("Turn on app lock", "Confirm it's you") { ok ->
-                        if (ok) { Prefs.appLock = true; activity.applyRecentsPrivacy() }
+                        if (ok) { Prefs.appLock = true; activity.applyWindowSecurity() }
                     }
                 }
             }
@@ -382,7 +421,7 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
 
             item { SectionLabel("Backup") }
-            item { ClickRow("Encrypted backup", "Save or restore settings, profiles, tabs, history and passwords in one password-protected file", 0, 1) { backupDialog = true } }
+            item { ClickRow("Encrypted backup", "Save or restore settings, profiles, tabs, history and passwords in one password-protected file", 0, 1) { onOpen(Screen.Backup) } }
 
             item { SectionLabel("Advanced") }
             item {
@@ -397,10 +436,10 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
                 }
             }
             item { ToggleRow("Remote debugging", Prefs.remoteDebugging, 2, 4, "Debug pages from desktop Firefox via USB") { Prefs.remoteDebugging = it; apply() } }
-            item { ClickRow("about:config", "Every Gecko preference, for experts", 3, 4) { Browser.newTab("about:config"); onBack() } }
+            item { ClickRow("about:config", "Every Gecko preference, for experts", 3, 4) { Browser.newTab("about:config"); onCloseAll() } }
 
             item { SectionLabel("Updates") }
-            item { UpdateSection(onOpenPage = { Browser.open(it, inNewTab = true); onBack() }) }
+            item { UpdateSection(onOpenPage = { Browser.open(it, inNewTab = true); onCloseAll() }) }
 
             item { SectionLabel("About") }
             item {
@@ -418,57 +457,6 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
         }
     }
 
-    if (engineDialog) AlertDialog(
-        onDismissRequest = { engineDialog = false },
-        title = { Text("Search engine") },
-        text = {
-            Column {
-                Search.engines.forEach { e ->
-                    Row(Modifier.fillMaxWidth().clip(CircleShape).selectable(selected = Prefs.searchEngine == e.id, role = androidx.compose.ui.semantics.Role.RadioButton) { Prefs.searchEngine = e.id; engineDialog = false }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(Prefs.searchEngine == e.id, null); Spacer(Modifier.width(10.dp)); Text(e.name)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton({ engineDialog = false }) { Text("Done") } },
-    )
-
-    if (dohDialog) AlertDialog(
-        onDismissRequest = { dohDialog = false },
-        title = { Text("Secure DNS") },
-        text = {
-            var custom by remember { mutableStateOf(Prefs.dohCustom.ifBlank { "https://" }) }
-            var editing by remember { mutableStateOf(Prefs.doh == Engine.DOH_CUSTOM) }
-            val ok = Engine.validDoh(custom)
-            val showError = !ok && custom.length > 8
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Engine.DOH.forEachIndexed { i, d ->
-                    Row(Modifier.fillMaxWidth().clip(CircleShape).selectable(selected = Prefs.doh == i && !editing, role = androidx.compose.ui.semantics.Role.RadioButton) { Prefs.doh = i; Engine.applySettings(); dohDialog = false }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(Prefs.doh == i && !editing, null); Spacer(Modifier.width(10.dp)); Text(d.name)
-                    }
-                }
-                Row(Modifier.fillMaxWidth().clip(CircleShape).selectable(selected = editing, role = androidx.compose.ui.semantics.Role.RadioButton) { editing = true }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(editing, null); Spacer(Modifier.width(10.dp)); Text("Custom")
-                }
-                if (editing) {
-                    OutlinedTextField(
-                        custom, { custom = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp),
-                        label = { Text("Resolver URL") }, isError = showError,
-                        supportingText = { Text(if (showError) "Needs a full https:// address" else "e.g. https://dns.example.com/dns-query") },
-                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = ImeAction.Done),
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    )
-                    TextButton(
-                        onClick = { Prefs.dohCustom = custom; Prefs.doh = Engine.DOH_CUSTOM; Engine.applySettings(); dohDialog = false },
-                        enabled = ok, modifier = Modifier.align(Alignment.End),
-                    ) { Text("Use this resolver") }
-                }
-            }
-        },
-        confirmButton = { TextButton({ dohDialog = false }) { Text("Done") } },
-    )
-
-    if (backupDialog) BackupDialog(activity) { backupDialog = false }
     if (appsDialog) AlertDialog(
         onDismissRequest = { appsDialog = false },
         title = { Text("Installed web apps") },
@@ -484,9 +472,9 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
         },
         confirmButton = { TextButton({ appsDialog = false }) { Text("Done") } },
+        properties = arkDialogProperties(),
     )
-    if (profilesDialog) ProfilesDialog(activity, onSwitched = onBack) { profilesDialog = false }
-    if (clearDialog) ClearDataDialog { clearDialog = false }
+    if (profilesDialog) ProfilesDialog(activity, onSwitched = onCloseAll) { profilesDialog = false }
     if (fireOnDialog) FireOnDialog { fireOnDialog = false }
     if (fireproofDialog) FireproofDialog { fireproofDialog = false }
     if (burnDialog) AlertDialog(
@@ -501,85 +489,10 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             )
         },
         confirmButton = {
-            TextButton({ burnDialog = false; onBack(); dev.vis.ark.browser.Fire.burn { Browser.host?.snack("Everything was erased") } }) { Text("Forget everything", color = cs.error) }
+            TextButton({ burnDialog = false; onCloseAll(); dev.vis.ark.browser.Fire.burn { Browser.host?.snack("Everything was erased") } }) { Text("Forget everything", color = cs.error) }
         },
         dismissButton = { TextButton({ burnDialog = false }) { Text("Cancel") } },
-    )
-}
-
-/** Encrypted backup: save one with a password, or restore one. */
-@Composable
-private fun BackupDialog(activity: MainActivity, onDone: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    var restoring by remember { mutableStateOf<ByteArray?>(null) }
-    var password by remember { mutableStateOf("") }
-    var again by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val saving = restoring == null
-    val ok = if (saving) password.length >= 8 && password == again else password.isNotEmpty()
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDone() },
-        icon = { MIcon(Sym.Backup, null) },
-        title = { Text(if (saving) "Encrypted backup" else "Restore backup") },
-        text = {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Text(
-                    if (saving) "Settings, profiles, spaces, pins, open tabs, history, and saved passwords, cards and addresses, in one file locked with a password. " +
-                        "Website sign-ins aren't included. If you forget the password, the backup can't be opened."
-                    else "Settings are replaced; passwords, history and tabs are added to what's here. Ark restarts afterwards.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedTextField(
-                    password, { password = it; error = null }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Backup password") },
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    supportingText = if (saving) ({ Text("At least 8 characters") }) else null,
-                )
-                if (saving) OutlinedTextField(
-                    again, { again = it }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Same password again") },
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                    isError = again.isNotEmpty() && again != password,
-                )
-                error?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
-                if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
-                if (saving) TextButton(onClick = {
-                    activity.openBackup { bytes -> if (bytes == null) error = "Couldn't read that file" else { restoring = bytes; password = ""; again = "" } }
-                }, enabled = !busy, modifier = Modifier.padding(top = 8.dp)) { MIcon(Sym.Upload, null); Spacer(Modifier.width(8.dp)); Text("Restore a backup instead") }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = ok && !busy, onClick = {
-                busy = true
-                val pw = password
-                val data = restoring
-                if (data == null) {
-                    Browser.saveNow(sync = true)
-                    scope.launch(Dispatchers.Default) {
-                        val r = runCatching { dev.vis.ark.data.Backup.export(activity, pw) }
-                        withContext(Dispatchers.Main) {
-                            busy = false
-                            r.onSuccess { activity.saveBackup(it); onDone() }.onFailure { error = "Couldn't make the backup: ${it.message}" }
-                        }
-                    }
-                } else {
-                    Browser.saveNow(sync = true)
-                    Browser.frozen = true
-                    scope.launch(Dispatchers.Default) {
-                        val r = runCatching { dev.vis.ark.data.Backup.restore(activity, data, pw) }
-                        withContext(Dispatchers.Main) {
-                            busy = false
-                            r.onSuccess { what ->
-                                Browser.host?.snack("Restored $what. Restarting…")
-                                kotlinx.coroutines.delay(1_200)
-                                activity.restartArk()
-                            }.onFailure { Browser.frozen = false; error = it.message ?: "Couldn't restore" }
-                        }
-                    }
-                }
-            }) { Text(if (saving) "Save backup" else "Restore") }
-        },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDone) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -647,6 +560,7 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
             }
         },
         confirmButton = { TextButton(onDone) { Text("Done") } },
+        properties = arkDialogProperties(),
     )
     if (adding || editing != null) {
         val p = editing
@@ -720,6 +634,7 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                 if (p != null && p.id != 0 && p.id != Prefs.profile) TextButton({ close(); deleting = p }) { Text("Delete", color = cs.error) }
                 else TextButton(close) { Text("Cancel") }
             },
+            properties = arkDialogProperties(),
         )
     }
     deleting?.let { p ->
@@ -729,6 +644,7 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
             text = { Text("Its tabs, history, cookies and sign-ins are erased. This can't be undone.") },
             confirmButton = { TextButton({ P.delete(activity, p.id); deleting = null }) { Text("Delete", color = cs.error) } },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
     }
 }
@@ -782,12 +698,12 @@ private fun Swatch(color: androidx.compose.ui.graphics.Color, name: String, sele
 fun AiProviderScreen(onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val Ai = dev.vis.ark.browser.Ai
-    var id by remember { mutableStateOf(Prefs.aiProvider) }
+    var id by rememberSaveable { mutableStateOf(Prefs.aiProvider) }
     val p = Ai.providers.first { it.id == id }
-    var key by remember(id) { mutableStateOf(dev.vis.ark.data.Secrets.get(Ai.keyName(id))) }
-    var model by remember(id) { mutableStateOf(if (id == Prefs.aiProvider) Prefs.aiModel else "") }
-    var base by remember { mutableStateOf(Prefs.aiBaseUrl) }
-    var showKey by remember { mutableStateOf(false) }
+    var key by rememberSaveable(id) { mutableStateOf(dev.vis.ark.data.Secrets.get(Ai.keyName(id))) }
+    var model by rememberSaveable(id) { mutableStateOf(if (id == Prefs.aiProvider) Prefs.aiModel else "") }
+    var base by rememberSaveable { mutableStateOf(Prefs.aiBaseUrl) }
+    var showKey by rememberSaveable { mutableStateOf(false) }
     // The result of the last check, and the model list, belong to what was typed when they ran.
     var check by remember(id, key, base, model) { mutableStateOf<dev.vis.ark.browser.Ai.Check?>(null) }
     var checking by remember(id, key, base, model) { mutableStateOf(false) }
@@ -978,6 +894,7 @@ private fun FireOnDialog(onDone: () -> Unit) {
             }) { Text("Turn on", color = cs.error) }
         },
         dismissButton = { TextButton(onDone) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -1007,6 +924,7 @@ private fun FireproofDialog(onDone: () -> Unit) {
             }
         },
         confirmButton = { TextButton(onDone) { Text("Done") } },
+        properties = arkDialogProperties(),
     )
     removing?.let { site ->
         AlertDialog(
@@ -1015,43 +933,9 @@ private fun FireproofDialog(onDone: () -> Unit) {
             text = { Text("You'll be signed out of $site, and its data erased, the next time Ark closes.") },
             confirmButton = { TextButton({ Prefs.setFireproof(site, false); removing = null }) { Text("Remove", color = cs.error) } },
             dismissButton = { TextButton({ removing = null }) { Text("Keep") } },
+            properties = arkDialogProperties(),
         )
     }
-}
-
-@Composable
-private fun ClearDataDialog(onDone: () -> Unit) {
-    val labels = listOf("Browsing history", "Cookies & site data", "Cached images and files", "Site permissions", "Download list", "Open tabs")
-    val checked = remember { mutableStateListOf(true, true, true, false, false, false) }
-    AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text("Clear browsing data") },
-        text = {
-            Column {
-                labels.forEachIndexed { i, l ->
-                    Row(Modifier.fillMaxWidth().clip(CircleShape).toggleable(checked[i], role = androidx.compose.ui.semantics.Role.Checkbox) { checked[i] = it }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked[i], null); Spacer(Modifier.width(8.dp)); Text(l)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton({
-                if (checked[0]) { HistoryStore.clear(); Browser.forgetClosed() }
-                if (checked[2]) dev.vis.ark.net.Net.clearDisk()
-                var flags = 0L
-                if (checked[1]) flags = flags or StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.DOM_STORAGES or StorageController.ClearFlags.AUTH_SESSIONS
-                if (checked[2]) flags = flags or StorageController.ClearFlags.ALL_CACHES
-                if (checked[3]) flags = flags or StorageController.ClearFlags.PERMISSIONS
-                if (flags != 0L) Engine.runtime.storageController.clearData(flags)
-                if (checked[4]) Downloads.clear()
-                if (checked[5]) { Browser.closeAll(false, undoable = false); Browser.closeAll(true, undoable = false); Browser.forgetClosed() }
-                Browser.host?.snack("Browsing data cleared")
-                onDone()
-            }) { Text("Clear") }
-        },
-        dismissButton = { TextButton(onDone) { Text("Cancel") } },
-    )
 }
 
 @Composable
@@ -1111,22 +995,65 @@ private fun TextRow(title: String, value: String, hint: String, index: Int, coun
 // ======================================================================= History
 
 @Composable
-fun HistoryScreen(onBack: () -> Unit) {
+fun HistoryScreen(
+    onBack: () -> Unit,
+    onOpenClearData: () -> Unit,
+    onOpenTab: () -> Unit = onBack,
+) {
     val cs = MaterialTheme.colorScheme
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var items by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    val listState = rememberLazyListState()
     val v = HistoryStore.version.intValue
     LaunchedEffect(query, v) {
         items = withContext(Dispatchers.IO) { if (query.isBlank()) HistoryStore.recent(500) else HistoryStore.search(query, 300) }
     }
-    var confirm by remember { mutableStateOf(false) }
-    FullScreen("History", onBack, actions = { IconButton(onClick = { confirm = true }) { MIcon(Sym.DeleteSweep, "Clear history") } }) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), modifier = Modifier.navigationBarsPadding()) {
-            item {
+    FullScreen(
+        "History",
+        onBack,
+        actions = {
+            IconButton(
+                onClick = onOpenClearData,
+                modifier = Modifier.testTag("history_clear_data_icon"),
+            ) { MIcon(Sym.DeleteSweep, "Clear browsing data") }
+        },
+    ) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
+            modifier = Modifier.navigationBarsPadding(),
+        ) {
+            item(key = "search") {
                 OutlinedTextField(
                     query, { query = it }, placeholder = { Text("Search history") }, singleLine = true, shape = CircleShape,
-                    leadingIcon = { MIcon(Sym.Search, null) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    leadingIcon = { MIcon(Sym.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { MIcon(Sym.Close, "Clear search") } },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                 )
+            }
+            item(key = "clear_browsing_data") {
+                Surface(
+                    onClick = onOpenClearData,
+                    shape = RoundedCornerShape(rd(24.dp)),
+                    color = cs.surfaceContainerHighest,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("history_clear_data_button"),
+                ) {
+                    Row(
+                        Modifier.heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).background(cs.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) { MIcon(Sym.DeleteSweep, null, tint = cs.onPrimaryContainer) }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Clear browsing data", style = MaterialTheme.typography.titleMedium)
+                            Text("History, cookies, cache and more by time range", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
+                        MIcon(Sym.ArrowForward, null, tint = cs.onSurfaceVariant)
+                    }
+                }
             }
             // Tabs you closed, newest first: tap one and it comes back with its back/forward history.
             if (query.isBlank() && Browser.closed.isNotEmpty()) {
@@ -1134,7 +1061,7 @@ fun HistoryScreen(onBack: () -> Unit) {
                 item(key = "closed") { SectionLabel("Recently closed tabs") }
                 itemsIndexed(shut, key = { _, c -> "c${c.id}" }) { i, c ->
                     val host = android.net.Uri.parse(c.url).host?.removePrefix("www.") ?: ""
-                    Surface(onClick = { Browser.reopen(c); onBack() }, shape = segmentShape(i, shut.size), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                    Surface(onClick = { Browser.reopen(c); onOpenTab() }, shape = segmentShape(i, shut.size), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                         Row(Modifier.heightIn(min = 72.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Favicon(Net.faviconFor(host), host, 40.dp)
                             Spacer(Modifier.width(14.dp))
@@ -1159,7 +1086,7 @@ fun HistoryScreen(onBack: () -> Unit) {
                 }
                 itemsIndexed(list, key = { _, h -> h.url }) { i, h ->
                     val host = android.net.Uri.parse(h.url).host?.removePrefix("www.") ?: ""
-                    Surface(onClick = { Browser.newTab(h.url); onBack() }, shape = segmentShape(i, list.size), color = cs.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                    Surface(onClick = { Browser.newTab(h.url); onOpenTab() }, shape = segmentShape(i, list.size), color = cs.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                         Row(Modifier.heightIn(min = 72.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Favicon(Net.faviconFor(host), host, 40.dp)
                             Spacer(Modifier.width(14.dp))
@@ -1175,12 +1102,6 @@ fun HistoryScreen(onBack: () -> Unit) {
             if (items.isEmpty()) item { Text("Nothing here yet.", color = cs.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
         }
     }
-    if (confirm) AlertDialog(
-        onDismissRequest = { confirm = false },
-        title = { Text("Clear all history?") },
-        confirmButton = { TextButton({ HistoryStore.clear(); confirm = false }) { Text("Clear") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
-    )
 }
 
 // ======================================================================= Downloads
@@ -1248,7 +1169,7 @@ fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
 // ======================================================================= Add-ons
 
 @Composable
-fun ExtensionsScreen(onBack: () -> Unit) {
+fun ExtensionsScreen(onBack: () -> Unit, onOpenTab: () -> Unit = onBack) {
     val cs = MaterialTheme.colorScheme
     var busy by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
@@ -1330,7 +1251,7 @@ fun ExtensionsScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                TextButton(onClick = { Browser.newTab("https://addons.mozilla.org/android/"); onBack() }, modifier = Modifier.padding(top = 8.dp)) {
+                TextButton(onClick = { Browser.newTab("https://addons.mozilla.org/android/"); onOpenTab() }, modifier = Modifier.padding(top = 8.dp)) {
                     Text("Open addons.mozilla.org")
                 }
             }
@@ -1360,7 +1281,7 @@ fun ExtensionsScreen(onBack: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) { Text("Run in private tabs", Modifier.weight(1f)); Switch(md.allowedInPrivateBrowsing, null) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        if (md.optionsPageUrl != null) FilledTonalButton({ Browser.newTab(md.optionsPageUrl); details = null; onBack() }) { Text("Settings") }
+                        if (md.optionsPageUrl != null) FilledTonalButton({ Browser.newTab(md.optionsPageUrl); details = null; onOpenTab() }) { Text("Settings") }
                         FilledTonalButton({
                             ctrl.update(e).accept({ u -> Engine.refreshExtensions(); Browser.host?.snack(if (u == null) "${md.name} is up to date" else "${md.name} updated") }, { Browser.host?.snack("Couldn't check for updates") })
                             details = null
@@ -1372,6 +1293,7 @@ fun ExtensionsScreen(onBack: () -> Unit) {
             dismissButton = {
                 TextButton({ ctrl.uninstall(e).accept { Engine.refreshExtensions() }; details = null }) { Text("Remove", color = cs.error) }
             },
+            properties = arkDialogProperties(),
         )
     }
 }

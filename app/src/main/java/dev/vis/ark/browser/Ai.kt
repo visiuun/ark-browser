@@ -2,10 +2,16 @@ package dev.vis.ark.browser
 
 import dev.vis.ark.data.Prefs
 import dev.vis.ark.data.Secrets
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -16,6 +22,7 @@ import java.net.URL
  */
 object Ai {
     data class Provider(val id: String, val name: String, val defaultModel: String, val needsKey: Boolean, val keyHint: String = "")
+    data class ChatMessage(val role: String, val content: String)
 
     val providers = listOf(
         Provider("pollinations", "Free (Pollinations)", "openai", needsKey = false),
@@ -60,6 +67,41 @@ object Ai {
         // Last line of defence for the free service's size cap: cut the end of the user message rather than fail.
         val msg = if (isFree && system.length + user.length > FREE_PROMPT_CHARS) user.take((FREE_PROMPT_CHARS - system.length).coerceAtLeast(1_000)) else user
         send(saved(), system, msg, maxTokens, exact = false)
+    }
+
+    /**
+     * Multi-turn streaming chat. Emits incremental text deltas via [onDelta] and returns the complete [Reply].
+     * Cancels the underlying HTTP connection immediately when the caller's coroutine is cancelled.
+     */
+    suspend fun streamChat(
+        system: String,
+        messages: List<ChatMessage>,
+        maxTokens: Int = 2400,
+        onDelta: (String) -> Unit,
+    ): Reply = withContext(Dispatchers.IO) {
+        if (!ready()) error("Set up your AI provider in Settings › AI")
+        val s = saved()
+        val trimmed = fitToBudget(system, messages, if (s.free) FREE_PROMPT_CHARS else promptChars)
+        if (s.provider.id == "anthropic") streamAnthropic(s, system, trimmed, maxTokens, onDelta)
+        else streamOpenAiStyle(s, system, trimmed, maxTokens, onDelta)
+    }
+
+    private fun fitToBudget(system: String, messages: List<ChatMessage>, maxChars: Int): List<ChatMessage> {
+        val budget = (maxChars - system.length - 400).coerceAtLeast(1_500)
+        var used = 0
+        val kept = ArrayList<ChatMessage>(messages.size)
+        for (i in messages.lastIndex downTo 0) {
+            val m = messages[i]
+            val len = m.content.length + 24
+            if (kept.isEmpty() && len > budget) {
+                kept += m.copy(content = m.content.take(budget))
+                break
+            }
+            if (used + len > budget) break
+            kept += m
+            used += len
+        }
+        return kept.asReversed()
     }
 
     private fun send(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply =
@@ -123,6 +165,14 @@ object Ai {
         else -> s.base.trim().trimEnd('/').let { if (it.endsWith("/chat/completions")) it else "$it/chat/completions" }
     }
 
+    private fun openAiHeaders(s: Setup): Map<String, String> = buildMap {
+        if (s.key.isNotBlank() && !s.free) put("Authorization", "Bearer ${s.key}")
+        if (s.provider.id == "openrouter") {
+            put("HTTP-Referer", "https://github.com/visiuun/ark-browser")
+            put("X-Title", "Ark")
+        }
+    }
+
     private fun openAiStyle(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply {
         val body = JSONObject()
             .put("model", s.model)
@@ -136,13 +186,82 @@ object Ai {
             s.provider.id == "openai" -> body.put("max_completion_tokens", tokens)
             else -> body.put("max_tokens", tokens)
         }
-        val headers = buildMap {
-            if (s.key.isNotBlank() && !s.free) put("Authorization", "Bearer ${s.key}")
-            if (s.provider.id == "openrouter") { put("HTTP-Referer", "https://github.com/visiuun/ark-browser"); put("X-Title", "Ark") }
-        }
-        val json = request(s, base(s), body, headers)
+        val json = request(s, base(s), body, openAiHeaders(s))
         val msg = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
         return Reply(msg.optString("content"), json.optString("model", s.model).ifBlank { s.model })
+    }
+
+    private suspend fun streamOpenAiStyle(
+        s: Setup,
+        system: String,
+        messages: List<ChatMessage>,
+        maxTokens: Int,
+        onDelta: (String) -> Unit,
+    ): Reply {
+        val arr = JSONArray().put(JSONObject().put("role", "system").put("content", system))
+        messages.forEach { arr.put(JSONObject().put("role", it.role).put("content", it.content)) }
+        val body = JSONObject()
+            .put("model", s.model)
+            .put("messages", arr)
+            .put("stream", true)
+        val tokens = maxTokens.coerceAtLeast(4000)
+        when {
+            s.free -> body.put("referrer", "ark-browser").put("private", true)
+            s.provider.id == "openai" -> body.put("max_completion_tokens", tokens)
+            else -> body.put("max_tokens", tokens)
+        }
+        val headers = openAiHeaders(s) + ("Accept" to "text/event-stream")
+        return streamRequest(s, base(s), body, headers) { reader, contentType ->
+            val sb = StringBuilder()
+            var usedModel = s.model
+            if (contentType.contains("application/json", ignoreCase = true)) {
+                val raw = reader.readText()
+                val json = JSONObject(raw)
+                val msg = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content")
+                usedModel = json.optString("model", s.model).ifBlank { s.model }
+                if (msg.isNotEmpty()) {
+                    sb.append(msg)
+                    onDelta(msg)
+                }
+                return@streamRequest Reply(sb.toString(), usedModel)
+            }
+            val rawFallback = StringBuilder()
+            var sawSse = false
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val line = reader.readLine() ?: break
+                if (line.isBlank()) continue
+                if (line.startsWith("data:")) {
+                    sawSse = true
+                    val payload = line.removePrefix("data:").trim()
+                    if (payload == "[DONE]") break
+                    val obj = runCatching { JSONObject(payload) }.getOrNull() ?: continue
+                    obj.optString("model").takeIf { it.isNotBlank() }?.let { usedModel = it }
+                    val choice = obj.optJSONArray("choices")?.optJSONObject(0) ?: continue
+                    val delta = choice.optJSONObject("delta")?.optString("content")
+                        ?: choice.optJSONObject("message")?.optString("content")
+                        ?: ""
+                    if (delta.isNotEmpty()) {
+                        sb.append(delta)
+                        onDelta(delta)
+                    }
+                } else if (!sawSse) {
+                    rawFallback.append(line)
+                }
+            }
+            if (!sawSse && rawFallback.isNotEmpty()) {
+                val json = runCatching { JSONObject(rawFallback.toString()) }.getOrNull()
+                if (json != null) {
+                    val msg = json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+                    usedModel = json.optString("model", s.model).ifBlank { s.model }
+                    if (msg.isNotEmpty()) {
+                        sb.append(msg)
+                        onDelta(msg)
+                    }
+                }
+            }
+            Reply(sb.toString(), usedModel)
+        }
     }
 
     private fun anthropic(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply {
@@ -167,6 +286,117 @@ object Ai {
         return Reply(text, json.optString("model", s.model))
     }
 
+    private suspend fun streamAnthropic(
+        s: Setup,
+        system: String,
+        messages: List<ChatMessage>,
+        maxTokens: Int,
+        onDelta: (String) -> Unit,
+    ): Reply {
+        val arr = JSONArray()
+        messages.forEach { arr.put(JSONObject().put("role", it.role).put("content", it.content)) }
+        val body = JSONObject()
+            .put("model", s.model)
+            .put("max_tokens", maxTokens.coerceAtLeast(4000))
+            .put("system", system)
+            .put("messages", arr)
+            .put("stream", true)
+            .put("fallbacks", "default")
+        val headers = mapOf(
+            "x-api-key" to s.key,
+            "anthropic-version" to ANTHROPIC_VERSION,
+            "anthropic-beta" to "server-side-fallback-2026-07-01",
+            "Accept" to "text/event-stream",
+        )
+        return streamRequest(s, "https://api.anthropic.com/v1/messages", body, headers) { reader, contentType ->
+            val sb = StringBuilder()
+            var usedModel = s.model
+            if (contentType.contains("application/json", ignoreCase = true)) {
+                val json = JSONObject(reader.readText())
+                if (json.optString("stop_reason") == "refusal") error("The AI declined to answer this one")
+                val content = json.optJSONArray("content") ?: JSONArray()
+                val text = (0 until content.length()).map { content.getJSONObject(it) }
+                    .filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") }
+                usedModel = json.optString("model", s.model).ifBlank { s.model }
+                if (text.isNotEmpty()) { sb.append(text); onDelta(text) }
+                return@streamRequest Reply(sb.toString(), usedModel)
+            }
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val line = reader.readLine() ?: break
+                if (!line.startsWith("data:")) continue
+                val payload = line.removePrefix("data:").trim()
+                val obj = runCatching { JSONObject(payload) }.getOrNull() ?: continue
+                when (obj.optString("type")) {
+                    "message_start" -> obj.optJSONObject("message")?.optString("model")?.takeIf { it.isNotBlank() }?.let { usedModel = it }
+                    "content_block_delta" -> {
+                        val d = obj.optJSONObject("delta")
+                        if (d?.optString("type") == "text_delta") {
+                            val t = d.optString("text")
+                            if (t.isNotEmpty()) { sb.append(t); onDelta(t) }
+                        }
+                    }
+                    "message_delta" -> {
+                        if (obj.optJSONObject("delta")?.optString("stop_reason") == "refusal") {
+                            error("The AI declined to answer this one")
+                        }
+                    }
+                    "error" -> {
+                        val msg = obj.optJSONObject("error")?.optString("message").orEmpty()
+                        error(msg.ifBlank { "AI streaming error" })
+                    }
+                }
+            }
+            Reply(sb.toString(), usedModel)
+        }
+    }
+
+    private suspend fun streamRequest(
+        s: Setup,
+        url: String,
+        body: JSONObject,
+        headers: Map<String, String>,
+        consume: suspend (BufferedReader, String) -> Reply,
+    ): Reply {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            connectTimeout = 15_000
+            readTimeout = 90_000
+            setRequestProperty("User-Agent", "Ark/${dev.vis.ark.BuildConfig.VERSION_NAME}")
+            headers.forEach { (k, v) -> setRequestProperty(k, v) }
+        }
+        val handle = currentCoroutineContext().job.invokeOnCompletion { cause ->
+            if (cause is CancellationException) runCatching { conn.disconnect() }
+        }
+        try {
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            val code = conn.responseCode
+            checkHttpError(s, conn, code)
+            val contentType = conn.contentType.orEmpty()
+            return BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+                consume(reader, contentType)
+            }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            throw e
+        } finally {
+            handle.dispose()
+            runCatching { conn.disconnect() }
+        }
+    }
+
+    private fun checkHttpError(s: Setup, conn: HttpURLConnection, code: Int) {
+        if (code == 429) error(if (s.free) "The free AI service is busy. Try again in a few seconds" else "Rate limited by ${s.provider.name}. Try again shortly")
+        if (code == 401 || code == 403) error("${s.provider.name} didn't accept your API key")
+        if (code !in 200..299) {
+            val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                ?.let { runCatching { JSONObject(it).optJSONObject("error")?.optString("message") }.getOrNull() }
+            error("AI service error (HTTP $code)" + (detail?.takeIf { it.isNotBlank() }?.let { ": ${it.take(120)}" } ?: ""))
+        }
+    }
+
     /** POSTs [body] as JSON, or GETs when it's null; the answer as JSON, or an error in plain words. */
     private fun request(s: Setup, url: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -178,13 +408,7 @@ object Ai {
         try {
             if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = conn.responseCode
-            if (code == 429) error(if (s.free) "The free AI service is busy. Try again in a few seconds" else "Rate limited by ${s.provider.name}. Try again shortly")
-            if (code == 401 || code == 403) error("${s.provider.name} didn't accept your API key")
-            if (code !in 200..299) {
-                val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
-                    ?.let { runCatching { JSONObject(it).optJSONObject("error")?.optString("message") }.getOrNull() }
-                error("AI service error (HTTP $code)" + (detail?.takeIf { it.isNotBlank() }?.let { ": ${it.take(120)}" } ?: ""))
-            }
+            checkHttpError(s, conn, code)
             return JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         } finally {
             conn.disconnect()

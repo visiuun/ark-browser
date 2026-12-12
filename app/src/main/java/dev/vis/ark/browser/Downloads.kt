@@ -325,7 +325,19 @@ object Downloads {
         if (deleteFile) runCatching { ctx.contentResolver.delete(Uri.parse(item.uri), null, null) }
     }
 
-    fun clear() { items.clear(); persist() }
+    fun clear() { load(); items.clear(); persist() }
+
+    fun countSince(cutoffMs: Long): Int {
+        load()
+        return if (cutoffMs <= 0L) items.size else items.count { it.time >= cutoffMs }
+    }
+
+    /** Removes download history entries since [cutoffMs] without deleting any downloaded files on disk. */
+    fun clearSince(cutoffMs: Long) {
+        load()
+        if (cutoffMs <= 0L) items.clear() else items.removeAll { it.time >= cutoffMs }
+        persist()
+    }
 }
 
 /** Android notifications for downloads and for websites (Web Notifications API). */

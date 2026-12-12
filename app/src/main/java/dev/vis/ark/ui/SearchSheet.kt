@@ -114,7 +114,7 @@ fun SearchSheetContent(
     LaunchedEffect(q) {
         if (q.isEmpty()) { remote = emptyList(); local = emptyList(); return@LaunchedEffect }
         local = withContext(Dispatchers.IO) { runCatching { HistoryStore.search(q, 4) }.getOrDefault(emptyList()) }
-        if (Prefs.suggestions && !private) { delay(140); remote = Net.suggestions(q) }
+        if (Prefs.suggestions && !private) { delay(140); remote = Net.suggestions(q, Search.engine.suggestionUrl) }
     }
 
     // Connect to the search engine as soon as the sheet opens, and to a typed address once typing pauses,

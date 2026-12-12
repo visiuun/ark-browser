@@ -51,8 +51,11 @@ class MainActivity : ComponentActivity(), Host {
         var openedFromIntent by mutableStateOf(0)
         /** Ark was started to open a link (not from the launcher), so it shouldn't open into the empty search sheet. */
         var launchedWithLink = false
+        /** True only for a genuine fresh launcher start so Auto-open keyboard never interferes with resumes or links. */
+        var freshLaunch = false
 
         private val LINK_ACTIONS = setOf(Intent.ACTION_VIEW, Intent.ACTION_WEB_SEARCH, Intent.ACTION_SEARCH, Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT)
+        private val SEARCH_OR_SHORTCUT_ACTIONS = setOf(Intent.ACTION_ASSIST, "dev.vis.ark.NEW_TAB", "dev.vis.ark.NEW_PRIVATE", ACTION_WEB_NOTIFICATION, dev.vis.ark.update.Updater.ACTION_SHOW)
     }
 
     /** A system sheet we opened ourselves (file picker, camera, voice) is up: coming back from it doesn't re-lock. */
@@ -197,12 +200,14 @@ class MainActivity : ComponentActivity(), Host {
         Engine.ensureAdBlocker(this)
         if (Prefs.darkenSites) window.decorView.postDelayed({ Engine.applyDarkReader() }, 1_500)
         if (Prefs.appLock) locked = true
-        applyRecentsPrivacy()
+        applyWindowSecurity()
         // Fire mode: a fresh start (not a re-creation of a running Ark) erases everything that isn't fireproofed.
         if (Prefs.forget && savedInstanceState == null) Fire.burn()
         // Opened with a link: don't flash the search sheet (which also offers the clipboard) while fire mode
         // finishes clearing and the link's tab is created.
-        launchedWithLink = savedInstanceState == null && intent?.action in LINK_ACTIONS
+        val act = intent?.action
+        launchedWithLink = savedInstanceState == null && act in LINK_ACTIONS
+        freshLaunch = savedInstanceState == null && act !in LINK_ACTIONS && act !in SEARCH_OR_SHORTCUT_ACTIONS
         if (savedInstanceState == null) Fire.whenReady { handleIntent(intent) }
         Perf.mark("browser")
         if (Perf.on) window.decorView.post { Perf.mark("firstFrame") }
@@ -245,10 +250,20 @@ class MainActivity : ComponentActivity(), Host {
         if (Prefs.appLock && !authInFlight && !ownSheetOpen && !isChangingConfigurations) locked = true
     }
 
-    /** With the app lock on, Android 13+ shows a blank card for Ark in Recents. */
-    fun applyRecentsPrivacy() {
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Prefs.appLock)
+    /** Applies screenshot/screen-recording protection (FLAG_SECURE) and Recents preview privacy. */
+    fun applyWindowSecurity() {
+        if (Prefs.blockScreenshots) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(!Prefs.appLock && !Prefs.blockScreenshots)
+        }
     }
+
+    /** Kept for compatibility; delegates to [applyWindowSecurity]. */
+    fun applyRecentsPrivacy() = applyWindowSecurity()
 
     fun canAuthenticate(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
 
@@ -326,6 +341,7 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onResume() {
         super.onResume()
+        applyWindowSecurity()
         // An installed web app's window may have been answering for the browser; this one is in front again.
         Browser.host = this
         // Asking the package manager who the default browser is costs a few milliseconds of the first frame;

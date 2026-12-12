@@ -80,6 +80,7 @@ fun PromptHost() {
             title = req.p.title?.takeIf { it.isNotBlank() }?.let { { Text(it) } },
             text = { Text(req.p.message ?: "") },
             confirmButton = { TextButton({ req.r.complete(req.p.dismiss()); done() }) { Text("OK") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.Button -> AlertDialog(
@@ -88,6 +89,7 @@ fun PromptHost() {
             text = { Text(req.p.message ?: "") },
             confirmButton = { TextButton({ req.r.complete(req.p.confirm(PromptDelegate.ButtonPrompt.Type.POSITIVE)); done() }) { Text("OK") } },
             dismissButton = { TextButton({ req.r.complete(req.p.confirm(PromptDelegate.ButtonPrompt.Type.NEGATIVE)); done() }) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.Text -> {
@@ -98,6 +100,7 @@ fun PromptHost() {
                 text = { Column { Text(req.p.message ?: ""); Spacer(Modifier.size(12.dp)); OutlinedTextField(v, { v = it }, singleLine = true) } },
                 confirmButton = { TextButton({ req.r.complete(req.p.confirm(v)); done() }) { Text("OK") } },
                 dismissButton = { TextButton({ req.r.complete(req.p.dismiss()); done() }) { Text("Cancel") } },
+                properties = arkDialogProperties(),
             )
         }
 
@@ -121,6 +124,7 @@ fun PromptHost() {
                 },
                 confirmButton = { TextButton({ req.r.complete(if (onlyPass) req.p.confirm(pass) else req.p.confirm(user, pass)); done() }) { Text("Sign in") } },
                 dismissButton = { TextButton({ req.r.complete(req.p.dismiss()); done() }) { Text("Cancel") } },
+                properties = arkDialogProperties(),
             )
         }
 
@@ -135,6 +139,7 @@ fun PromptHost() {
             text = { Text("This site wants to open a pop-up window:\n${req.p.targetUri ?: ""}") },
             confirmButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.ALLOW)); done() }) { Text("Allow") } },
             dismissButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.DENY)); done() }) { Text("Block") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.BeforeUnload -> AlertDialog(
@@ -143,6 +148,7 @@ fun PromptHost() {
             text = { Text("Changes you made may not be saved.") },
             confirmButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.ALLOW)); done() }) { Text("Leave") } },
             dismissButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.DENY)); done() }) { Text("Stay") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.Repost -> AlertDialog(
@@ -151,6 +157,7 @@ fun PromptHost() {
             text = { Text("This page needs to resend information you entered earlier (like a payment or form).") },
             confirmButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.ALLOW)); done() }) { Text("Resend") } },
             dismissButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.DENY)); done() }) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.Permission -> {
@@ -185,6 +192,7 @@ fun PromptHost() {
             text = { Text(req.message) },
             confirmButton = { TextButton({ req.action(); done() }) { Text(req.confirm) } },
             dismissButton = { TextButton(done) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.AddonInstall -> {
@@ -212,6 +220,7 @@ fun PromptHost() {
                     TextButton({ req.r.complete(org.mozilla.geckoview.WebExtension.PermissionPromptResponse(true, privateOk, false)); done(); Engine.refreshExtensions() }) { Text("Add") }
                 },
                 dismissButton = { TextButton({ req.r.complete(org.mozilla.geckoview.WebExtension.PermissionPromptResponse(false, false, false)); done() }) { Text("Cancel") } },
+                properties = arkDialogProperties(),
             )
         }
 
@@ -237,7 +246,7 @@ fun PromptHost() {
                         }
                     }
                 },
-                properties = DialogProperties(dismissOnClickOutside = false),
+                properties = arkDialogProperties(dismissOnClickOutside = false),
             )
         }
 
@@ -255,7 +264,7 @@ private fun PermissionDialog(icon: String, host: String, what: String, onAllow: 
         text = { Text("You can change this anytime in Site Settings.") },
         confirmButton = { TextButton(onAllow) { Text("Allow") } },
         dismissButton = { TextButton(onDeny) { Text("Block") } },
-        properties = DialogProperties(dismissOnClickOutside = false),
+        properties = arkDialogProperties(dismissOnClickOutside = false),
     )
 }
 
@@ -304,6 +313,7 @@ private fun ChoiceDialog(req: Req.Choice, done: () -> Unit) {
             if (multiple) TextButton({ req.r.complete(p.confirm(selected.toTypedArray())); done() }) { Text("OK") }
         },
         dismissButton = { TextButton({ req.r.complete(p.dismiss()); done() }) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -336,6 +346,7 @@ private fun ColorDialog(req: Req.ColorPick, done: () -> Unit) {
         },
         confirmButton = { TextButton({ req.r.complete(req.p.confirm(hex)); done() }) { Text("OK") } },
         dismissButton = { TextButton({ req.r.complete(req.p.dismiss()); done() }) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -391,6 +402,7 @@ private fun DateTimeDialog(req: Req.DateTime, done: () -> Unit) {
                     TextButton(cancel) { Text("Cancel") }
                 }
             },
+            properties = arkDialogProperties(),
         ) { DatePicker(dateState) }
     } else {
         AlertDialog(
@@ -398,6 +410,7 @@ private fun DateTimeDialog(req: Req.DateTime, done: () -> Unit) {
             text = { TimePicker(timeState) },
             confirmButton = { TextButton({ finish(date, LocalTime.of(timeState.hour, timeState.minute)) }) { Text("OK") } },
             dismissButton = { TextButton(cancel) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
     }
 }

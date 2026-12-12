@@ -100,7 +100,7 @@ fun CredentialPrompt(req: Req, done: () -> Unit): Boolean {
                         }
                     }
                 },
-                properties = DialogProperties(dismissOnClickOutside = false),
+                properties = arkDialogProperties(dismissOnClickOutside = false),
             )
         }
 
@@ -126,6 +126,7 @@ fun CredentialPrompt(req: Req, done: () -> Unit): Boolean {
                 text = { Text("${Vault.brandOf(c.number.orEmpty())} •••• ${c.number.orEmpty().filter { it.isDigit() }.takeLast(4)}" + expiry(c.expirationMonth, c.expirationYear) + "\n\nStored encrypted on this phone. Ark asks for your fingerprint or screen lock before filling it in.") },
                 confirmButton = { TextButton({ req.r.complete(req.p.confirm(opt)); done() }) { Text("Save") } },
                 dismissButton = { TextButton({ req.r.complete(req.p.dismiss()); done() }) { Text("Not now") } },
+                properties = arkDialogProperties(),
             )
         }
 
@@ -153,6 +154,7 @@ fun CredentialPrompt(req: Req, done: () -> Unit): Boolean {
                 text = { Text(a.label + "\n\nArk can fill it in on forms next time.") },
                 confirmButton = { TextButton({ req.r.complete(req.p.confirm(opt)); done() }) { Text("Save") } },
                 dismissButton = { TextButton({ req.r.complete(req.p.dismiss()); done() }) { Text("Not now") } },
+                properties = arkDialogProperties(),
             )
         }
 
@@ -172,6 +174,7 @@ fun CredentialPrompt(req: Req, done: () -> Unit): Boolean {
             text = { Text("${Vault.hostOf(req.p.origin)} says it belongs to ${req.p.rpId} and wants to use the same passkey.") },
             confirmButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.ALLOW)); done() }) { Text("Continue") } },
             dismissButton = { TextButton({ req.r.complete(req.p.confirm(AllowOrDeny.DENY)); done() }) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
 
         is Req.IdpProvider -> PickList(
@@ -207,6 +210,7 @@ fun CredentialPrompt(req: Req, done: () -> Unit): Boolean {
             },
             confirmButton = { TextButton({ req.r.complete(req.p.confirm(true)); done() }) { Text("Continue") } },
             dismissButton = { TextButton({ req.r.complete(req.p.confirm(false)); done() }) { Text("Cancel") } },
+            properties = arkDialogProperties(),
         )
 
         else -> return false
@@ -238,6 +242,7 @@ private fun <T> PickList(title: String, icon: String, items: List<T>, label: (T)
         },
         confirmButton = {},
         dismissButton = { TextButton(onCancel) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -291,7 +296,7 @@ fun copySecret(ctx: android.content.Context, label: String, text: String, sensit
 }
 
 @Composable
-fun PasswordsScreen(activity: MainActivity, onBack: () -> Unit) {
+fun PasswordsScreen(activity: MainActivity, onBack: () -> Unit, onOpenTab: () -> Unit = onBack) {
     val cs = MaterialTheme.colorScheme
     var unlocked by remember { mutableStateOf(!activity.canAuthenticate()) }
     var tab by remember { mutableStateOf(VaultTab.Passwords) }
@@ -472,7 +477,7 @@ fun PasswordsScreen(activity: MainActivity, onBack: () -> Unit) {
         }
     }
 
-    openLogin?.let { l -> LoginDialog(l, onDismiss = { openLogin = null }, onOpenSite = { Browser.open(l.origin, inNewTab = true); onBack() }) }
+    openLogin?.let { l -> LoginDialog(l, onDismiss = { openLogin = null }, onOpenSite = { Browser.open(l.origin, inNewTab = true); onOpenTab() }) }
     if (addLogin) LoginDialog(null, onDismiss = { addLogin = false }, onOpenSite = {})
     if (addCard) CardDialog(onDismiss = { addCard = false })
     addAddress?.let { a -> AddressDialog(a, onDismiss = { addAddress = null }) }
@@ -511,6 +516,7 @@ fun PasswordsScreen(activity: MainActivity, onBack: () -> Unit) {
             },
             confirmButton = { TextButton({ passkeyHelp = false }) { Text("OK") } },
             dismissButton = check?.let { c -> { TextButton({ copySecret(activity, "Fingerprint", c.current, sensitive = false) }) { Text("Copy fingerprint") } } },
+            properties = arkDialogProperties(),
         )
     }
 
@@ -529,6 +535,7 @@ fun PasswordsScreen(activity: MainActivity, onBack: () -> Unit) {
             }
         },
         confirmButton = { TextButton({ neverDialog = false }) { Text("Done") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -580,6 +587,7 @@ private fun LoginDialog(login: Vault.Login?, onDismiss: () -> Unit, onOpenSite: 
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
     if (confirmDelete && login != null) AlertDialog(
         onDismissRequest = { confirmDelete = false },
@@ -587,6 +595,7 @@ private fun LoginDialog(login: Vault.Login?, onDismiss: () -> Unit, onOpenSite: 
         text = { Text("${login.username.ifBlank { "(no username)" }} on ${login.host}") },
         confirmButton = { TextButton({ Vault.deleteLogin(login.guid); confirmDelete = false; onDismiss() }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -618,6 +627,7 @@ private fun CardDialog(onDismiss: () -> Unit) {
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 
@@ -649,6 +659,7 @@ private fun AddressDialog(a: Vault.Address, onDismiss: () -> Unit) {
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        properties = arkDialogProperties(),
     )
 }
 

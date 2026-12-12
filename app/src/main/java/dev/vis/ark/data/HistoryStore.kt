@@ -164,6 +164,17 @@ object HistoryStore {
 
     fun delete(url: String) = io.execute { helper.writableDatabase.delete("history", "url=?", arrayOf(url)); bump() }
     fun clear() = io.execute { helper.writableDatabase.delete("history", null, null); bump() }
+
+    /** Deletes history entries visited at or after [cutoffMs] (or all when [cutoffMs] <= 0). */
+    fun deleteSince(cutoffMs: Long, onDone: (() -> Unit)? = null) = io.execute {
+        runCatching {
+            if (cutoffMs <= 0L) helper.writableDatabase.delete("history", null, null)
+            else helper.writableDatabase.delete("history", "last >= ?", arrayOf(cutoffMs.toString()))
+        }
+        bump()
+        if (onDone != null) android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
+    }
+
     /** Every row of one profile's history database (blocking; for the backup). */
     fun dump(ctx: Context, profile: Int): org.json.JSONArray {
         val arr = org.json.JSONArray()
@@ -198,4 +209,8 @@ object HistoryStore {
     }
 
     fun count(): Int = helper.readableDatabase.rawQuery("SELECT COUNT(*) FROM history", null).use { it.moveToFirst(); it.getInt(0) }
+
+    fun countSince(cutoffMs: Long): Int =
+        if (cutoffMs <= 0L) count()
+        else helper.readableDatabase.rawQuery("SELECT COUNT(*) FROM history WHERE last >= ?", arrayOf(cutoffMs.toString())).use { it.moveToFirst(); it.getInt(0) }
 }

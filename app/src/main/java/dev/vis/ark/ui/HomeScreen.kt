@@ -104,7 +104,7 @@ fun HomeScreen(activity: MainActivity, onSearch: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(cs.surface)
+            .arkGradientBackground()
             .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing.only(androidx.compose.foundation.layout.WindowInsetsSides.Horizontal))
@@ -519,7 +519,7 @@ fun BlankHome(onSearch: () -> Unit) {
         onDispose { if (activity != null && before != null) activity.requestedOrientation = before }
     }
     Box(
-        Modifier.fillMaxSize().background(cs.surface).semantics(mergeDescendants = true) {
+        Modifier.fillMaxSize().arkGradientBackground().semantics(mergeDescendants = true) {
             role = androidx.compose.ui.semantics.Role.Button
             contentDescription = "Search or type an address"
             onClick { onSearch(); true }
