@@ -311,9 +311,16 @@ fun ArkRoot(activity: MainActivity) {
                     },
                     update = { v ->
                         @Suppress("UNUSED_EXPRESSION") epoch
+                        @Suppress("UNUSED_EXPRESSION") Prefs.blockScreenshots
+                        @Suppress("UNUSED_EXPRESSION") Prefs.hideRecentsPreview
+                        @Suppress("UNUSED_EXPRESSION") dev.vis.ark.security.AppLockController.locked
+                        dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+                            v,
+                            dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+                        )
                         if (v.autofillEnabled != Prefs.systemAutofill) v.autofillEnabled = Prefs.systemAutofill
                         val curTab = Browser.current
-                        v.pinchToSummarizeEnabled = Prefs.pinchToSummarize &&
+                        v.pinchToSummarizeEnabled = dev.vis.ark.security.AiSettingsPolicy.canUsePinchToSummarize(Prefs.aiSummary, Prefs.pinchToSummarize) &&
                             curTab != null &&
                             !Browser.fullscreen &&
                             !curTab.picking &&

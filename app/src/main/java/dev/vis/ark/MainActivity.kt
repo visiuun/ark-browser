@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity(), Host {
         /** Set when the "update available" notification is tapped: Root opens Settings. */
         var pendingUpdate by mutableStateOf(false)
         /** App lock: true while Ark is covered and waiting for a fingerprint, face or screen-lock check. */
-        var locked by mutableStateOf(false)
+        val locked: Boolean get() = dev.vis.ark.security.AppLockController.locked
         /** Bumped each time another app hands Ark a link or text to open: Root clears any sheet covering the new tab. */
         var openedFromIntent by mutableStateOf(0)
         /** Ark was started to open a link (not from the launcher), so it shouldn't open into the empty search sheet. */
@@ -58,17 +58,40 @@ class MainActivity : ComponentActivity(), Host {
         private val SEARCH_OR_SHORTCUT_ACTIONS = setOf(Intent.ACTION_ASSIST, "dev.vis.ark.NEW_TAB", "dev.vis.ark.NEW_PRIVATE", ACTION_WEB_NOTIFICATION, dev.vis.ark.update.Updater.ACTION_SHOW)
     }
 
-    /** A system sheet we opened ourselves (file picker, camera, voice) is up: coming back from it doesn't re-lock. */
-    private var ownSheetOpen = false
+    /** Reference-counted system sheets opened by Ark (file picker, camera, voice, permissions, print, passkey) so returning from them does not trigger a background lock. */
+    private var ownSheetCount = 0
     private var authInFlight = false
+    private var authCancelSignal: android.os.CancellationSignal? = null
+    private var authCancelled by mutableStateOf(false)
+    private val pendingIntents = mutableListOf<Intent>()
     private var authCb: ((Boolean) -> Unit)? = null
+
+    private fun beginOwnSheet() {
+        ownSheetCount++
+        dev.vis.ark.security.AppLockController.beginExternalFlow()
+    }
+
+    private fun endOwnSheet() {
+        if (ownSheetCount > 0) {
+            ownSheetCount--
+            dev.vis.ark.security.AppLockController.endExternalFlow()
+        }
+    }
+
+    private fun setAuthActive(active: Boolean) {
+        authInFlight = active
+        dev.vis.ark.security.AppLockController.setAuthInFlight(active)
+    }
+
     private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val cb = authCb; authCb = null; authInFlight = false
+        val cb = authCb; authCb = null
+        setAuthActive(false)
         cb?.invoke(res.resultCode == RESULT_OK)
     }
 
     private var permCb: ((Boolean) -> Unit)? = null
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        endOwnSheet()
         val cb = permCb; permCb = null
         cb?.invoke(res.isNotEmpty() && res.values.all { it })
     }
@@ -76,7 +99,7 @@ class MainActivity : ComponentActivity(), Host {
     private var fileCb: ((Array<Uri>?) -> Unit)? = null
     private var cameraUri: Uri? = null
     private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        ownSheetOpen = false
+        endOwnSheet()
         val cb = fileCb; fileCb = null
         val data = res.data
         val uris: Array<Uri>? = when {
@@ -94,7 +117,7 @@ class MainActivity : ComponentActivity(), Host {
     // on Android 13 and older, or when the Credential Manager hands over to it), and similar.
     private var pendingGecko: org.mozilla.geckoview.GeckoResult<Intent>? = null
     private val geckoLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
-        ownSheetOpen = false
+        endOwnSheet()
         val r = pendingGecko; pendingGecko = null
         if (res.resultCode == RESULT_OK) r?.complete(res.data ?: Intent()) else r?.completeExceptionally(Exception("Cancelled"))
     }
@@ -102,7 +125,7 @@ class MainActivity : ComponentActivity(), Host {
     // Passwords export: Android's "save as" picker.
     private var exportText: String? = null
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        ownSheetOpen = false
+        endOwnSheet()
         val text = exportText; exportText = null
         if (uri == null || text == null) return@registerForActivityResult
         runCatching { contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } }
@@ -112,14 +135,14 @@ class MainActivity : ComponentActivity(), Host {
 
     fun exportPasswords(csv: String) {
         exportText = csv
-        ownSheetOpen = true
-        runCatching { exportLauncher.launch("Ark passwords.csv") }.onFailure { ownSheetOpen = false; exportText = null }
+        beginOwnSheet()
+        runCatching { exportLauncher.launch("Ark passwords.csv") }.onFailure { endOwnSheet(); exportText = null }
     }
 
     // Encrypted backup: Android's "save as" and "open" pickers.
     private var backupBytes: ByteArray? = null
     private val backupSaveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        ownSheetOpen = false
+        endOwnSheet()
         val bytes = backupBytes; backupBytes = null
         if (uri == null || bytes == null) return@registerForActivityResult
         runCatching { contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
@@ -128,22 +151,22 @@ class MainActivity : ComponentActivity(), Host {
     }
     private var backupOpenCb: ((ByteArray?) -> Unit)? = null
     private val backupOpenLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        ownSheetOpen = false
+        endOwnSheet()
         val cb = backupOpenCb; backupOpenCb = null
         cb?.invoke(uri?.let { u -> runCatching { contentResolver.openInputStream(u)?.use { it.readBytes() } }.getOrNull() })
     }
 
     fun saveBackup(bytes: ByteArray) {
         backupBytes = bytes
-        ownSheetOpen = true
+        beginOwnSheet()
         val date = java.time.LocalDate.now().toString()
-        runCatching { backupSaveLauncher.launch("Ark backup $date.arkbackup") }.onFailure { ownSheetOpen = false; backupBytes = null }
+        runCatching { backupSaveLauncher.launch("Ark backup $date.arkbackup") }.onFailure { endOwnSheet(); backupBytes = null }
     }
 
     fun openBackup(cb: (ByteArray?) -> Unit) {
         backupOpenCb = cb
-        ownSheetOpen = true
-        runCatching { backupOpenLauncher.launch(arrayOf("*/*")) }.onFailure { ownSheetOpen = false; backupOpenCb = null; cb(null) }
+        beginOwnSheet()
+        runCatching { backupOpenLauncher.launch(arrayOf("*/*")) }.onFailure { endOwnSheet(); backupOpenCb = null; cb(null) }
     }
 
     /** Starts Ark again from scratch (after a restore, so everything reads the restored data). */
@@ -155,7 +178,7 @@ class MainActivity : ComponentActivity(), Host {
 
     private var voiceCb: ((String) -> Unit)? = null
     private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        ownSheetOpen = false
+        endOwnSheet()
         val text = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (text != null) voiceCb?.invoke(text)
         voiceCb = null
@@ -167,6 +190,7 @@ class MainActivity : ComponentActivity(), Host {
         super.onCreate(savedInstanceState)
         // All four are already up when the process was started normally (ArkApp); these are no-ops then.
         Prefs.init(this)
+        applyWindowSecurity()
         HistoryStore.init(this)
         dev.vis.ark.net.Net.init(this)
         Engine.init(this)
@@ -178,9 +202,9 @@ class MainActivity : ComponentActivity(), Host {
             runOnUiThread {
                 pendingGecko?.completeExceptionally(Exception("Replaced"))
                 pendingGecko = r
-                ownSheetOpen = true
+                beginOwnSheet()
                 runCatching { geckoLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(pi).build()) }
-                    .onFailure { ownSheetOpen = false; pendingGecko = null; r.completeExceptionally(it) }
+                    .onFailure { endOwnSheet(); pendingGecko = null; r.completeExceptionally(it) }
             }
             r
         }
@@ -199,7 +223,7 @@ class MainActivity : ComponentActivity(), Host {
         Browser.init(this)
         Engine.ensureAdBlocker(this)
         if (Prefs.darkenSites) window.decorView.postDelayed({ Engine.applyDarkReader() }, 1_500)
-        if (Prefs.appLock) locked = true
+        dev.vis.ark.security.AppLockController.onActivityCreated()
         applyWindowSecurity()
         // Fire mode: a fresh start (not a re-creation of a running Ark) erases everything that isn't fireproofed.
         if (Prefs.forget && savedInstanceState == null) Fire.burn()
@@ -208,24 +232,34 @@ class MainActivity : ComponentActivity(), Host {
         val act = intent?.action
         launchedWithLink = savedInstanceState == null && act in LINK_ACTIONS
         freshLaunch = savedInstanceState == null && act !in LINK_ACTIONS && act !in SEARCH_OR_SHORTCUT_ACTIONS
-        if (savedInstanceState == null) Fire.whenReady { handleIntent(intent) }
+        if (savedInstanceState == null) dispatchOrQueueIntent(intent)
         Perf.mark("browser")
         if (Perf.on) window.decorView.post { Perf.mark("firstFrame") }
         setContent {
             ArkTheme {
+                val isLocked = dev.vis.ark.security.AppLockController.locked
                 // Locked: nothing of the browser is composed at all, so no page, sheet or dialog can show through.
-                if (!locked) ArkRoot(this)
+                if (!isLocked) ArkRoot(this)
                 androidx.compose.animation.AnimatedVisibility(
                     Fire.burning,
                     enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)),
                     exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(450)),
                 ) { dev.vis.ark.ui.BurnScreen() }
-                if (locked) dev.vis.ark.ui.LockScreen(onUnlock = { unlock() }, onLeave = { moveTaskToBack(true) })
+                if (isLocked) dev.vis.ark.ui.LockScreen(
+                    onUnlock = { unlock() },
+                    onLeave = { moveTaskToBack(true) },
+                    cancelled = authCancelled,
+                )
             }
         }
     }
 
     override fun onDestroy() {
+        repeat(ownSheetCount) { dev.vis.ark.security.AppLockController.endExternalFlow() }
+        ownSheetCount = 0
+        authCancelSignal?.cancel()
+        authCancelSignal = null
+        if (authInFlight) setAuthActive(false)
         // Leaving Ark for good (swiped away, or closed by the system for the user) burns right away
         // instead of waiting for the next start.
         if (isFinishing && !isChangingConfigurations && Prefs.forget) Fire.burn()
@@ -234,8 +268,16 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onStart() {
         super.onStart()
-        Browser.onForeground()
-        if (locked && !authInFlight) window.decorView.post { if (locked && !isFinishing) unlock() }
+        val isLocked = dev.vis.ark.security.AppLockController.onActivityStarted()
+        applyWindowSecurity()
+        if (!isLocked) {
+            Browser.onForeground()
+            flushPendingIntents()
+        } else if (!authInFlight && !authCancelled) {
+            window.decorView.post {
+                if (dev.vis.ark.security.AppLockController.locked && !isFinishing && !authInFlight && !authCancelled) unlock()
+            }
+        }
     }
 
     override fun onStop() {
@@ -244,22 +286,21 @@ class MainActivity : ComponentActivity(), Host {
         // is on disk before Android may freeze or kill the process. A system sheet the page asked for (file
         // picker, passkey, print) leaves the page as it is.
         if (!isChangingConfigurations) {
-            Browser.onBackground(keepActive = ownSheetOpen || authInFlight || inPip)
+            Browser.onBackground(keepActive = ownSheetCount > 0 || authInFlight || inPip)
             dev.vis.ark.data.SessionStore.flush()
+            if (!authInFlight && ownSheetCount == 0) authCancelled = false
         }
-        if (Prefs.appLock && !authInFlight && !ownSheetOpen && !isChangingConfigurations) locked = true
+        dev.vis.ark.security.AppLockController.onActivityStopped(isChangingConfigurations)
+        applyWindowSecurity()
     }
 
-    /** Applies screenshot/screen-recording protection (FLAG_SECURE) and Recents preview privacy. */
+    /** Applies screenshot/screen-recording protection (FLAG_SECURE) and Recents preview privacy via centralized policy. */
     fun applyWindowSecurity() {
-        if (Prefs.blockScreenshots) {
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            setRecentsScreenshotEnabled(!Prefs.appLock && !Prefs.blockScreenshots)
-        }
+        dev.vis.ark.security.WindowSecurityPolicy.applyTo(
+            activity = this,
+            isLocked = dev.vis.ark.security.AppLockController.locked,
+            isPrivateTabActive = Browser.current?.private == true,
+        )
     }
 
     /** Kept for compatibility; delegates to [applyWindowSecurity]. */
@@ -272,43 +313,97 @@ class MainActivity : ComponentActivity(), Host {
         if (authInFlight) return
         val km = getSystemService(android.app.KeyguardManager::class.java)
         if (km == null || !km.isDeviceSecure) { cb(false); return }
-        authInFlight = true
+        setAuthActive(true)
         if (Build.VERSION.SDK_INT >= 30) {
-            val b = android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle(title)
-                .setAllowedAuthenticators(
-                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                        android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-                )
-            if (subtitle != null) b.setSubtitle(subtitle)
-            b.build().authenticate(android.os.CancellationSignal(), mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
-                    authInFlight = false; cb(true)
-                }
+            val signal = android.os.CancellationSignal()
+            authCancelSignal = signal
+            val launched = runCatching {
+                val b = android.hardware.biometrics.BiometricPrompt.Builder(this)
+                    .setTitle(title)
+                    .setAllowedAuthenticators(
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                            android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                    )
+                if (subtitle != null) b.setSubtitle(subtitle)
+                b.build().authenticate(signal, mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                        authCancelSignal = null
+                        setAuthActive(false)
+                        cb(true)
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                    authInFlight = false; cb(false)
-                }
-            })
-        } else {
-            @Suppress("DEPRECATION")
-            val i = km.createConfirmDeviceCredentialIntent(title, subtitle)
-            if (i == null) { authInFlight = false; cb(true); return }
-            authCb = cb
-            runCatching { credLauncher.launch(i) }.onFailure { authInFlight = false; authCb = null; cb(false) }
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                        authCancelSignal = null
+                        setAuthActive(false)
+                        cb(false)
+                    }
+                })
+            }.isSuccess
+            if (launched) return
+            authCancelSignal = null
         }
+        @Suppress("DEPRECATION")
+        val i = km.createConfirmDeviceCredentialIntent(title, subtitle)
+        if (i == null) { setAuthActive(false); cb(false); return }
+        authCb = cb
+        runCatching { credLauncher.launch(i) }.onFailure { setAuthActive(false); authCb = null; cb(false) }
     }
 
     private fun unlock() {
-        if (!Prefs.appLock) { locked = false; return }
+        if (!Prefs.appLock) {
+            authCancelled = false
+            dev.vis.ark.security.AppLockController.onUnlocked()
+            applyWindowSecurity()
+            Browser.onForeground()
+            flushPendingIntents()
+            return
+        }
         // The phone's screen lock was removed, so there's nothing to check against: let the user in.
-        if (!canAuthenticate()) { locked = false; snack("App lock is paused: your phone has no screen lock"); return }
-        authenticate("Unlock Ark") { ok -> if (ok) locked = false }
+        if (!canAuthenticate()) {
+            authCancelled = false
+            dev.vis.ark.security.AppLockController.onUnlocked()
+            applyWindowSecurity()
+            Browser.onForeground()
+            flushPendingIntents()
+            snack(getString(R.string.auth_paused_no_lock))
+            return
+        }
+        authCancelled = false
+        authenticate("Unlock Ark") { ok ->
+            if (ok) {
+                authCancelled = false
+                dev.vis.ark.security.AppLockController.onUnlocked()
+                applyWindowSecurity()
+                Browser.onForeground()
+                flushPendingIntents()
+            } else {
+                authCancelled = true
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        Fire.whenReady { handleIntent(intent) }
+        setIntent(intent)
+        dev.vis.ark.security.AppLockController.checkLockIfNeeded()
+        applyWindowSecurity()
+        dispatchOrQueueIntent(intent)
+    }
+
+    private fun dispatchOrQueueIntent(i: Intent?) {
+        i ?: return
+        if (dev.vis.ark.security.AppLockController.locked) {
+            pendingIntents.add(Intent(i))
+        } else {
+            Fire.whenReady { handleIntent(i) }
+        }
+    }
+
+    private fun flushPendingIntents() {
+        if (pendingIntents.isEmpty() || dev.vis.ark.security.AppLockController.locked) return
+        val queued = pendingIntents.toList()
+        pendingIntents.clear()
+        Fire.whenReady { queued.forEach { handleIntent(it) } }
     }
 
     private fun handleIntent(i: Intent?) {
@@ -372,6 +467,7 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        applyWindowSecurity()
         if (Engine.isReady) { Engine.runtime.configurationChanged(newConfig); Engine.applyDarkReader() }
     }
 
@@ -385,6 +481,7 @@ class MainActivity : ComponentActivity(), Host {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+        applyWindowSecurity()
     }
 
     // ------------------------------------------------------------ Host
@@ -394,7 +491,8 @@ class MainActivity : ComponentActivity(), Host {
         if (missing.isEmpty()) { cb(true); return }
         permCb?.invoke(false)
         permCb = cb
-        permLauncher.launch(missing.toTypedArray())
+        beginOwnSheet()
+        runCatching { permLauncher.launch(missing.toTypedArray()) }.onFailure { endOwnSheet(); permCb = null; cb(false) }
     }
 
     override fun pickFiles(mimeTypes: Array<String>, multiple: Boolean, capture: Boolean, cb: (Array<Uri>?) -> Unit) {
@@ -418,7 +516,7 @@ class MainActivity : ComponentActivity(), Host {
             if (extras.isNotEmpty()) putExtra(Intent.EXTRA_INITIAL_INTENTS, extras.toTypedArray())
         }
         val needCam = extras.isNotEmpty() && ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-        val go = { ownSheetOpen = true; runCatching { fileLauncher.launch(launch) }.onFailure { ownSheetOpen = false; fileCb = null; cb(null) } }
+        val go = { beginOwnSheet(); runCatching { fileLauncher.launch(launch) }.onFailure { endOwnSheet(); fileCb = null; cb(null) } }
         if (needCam) requestAndroidPermissions(arrayOf(android.Manifest.permission.CAMERA)) { go() } else go()
     }
 
@@ -440,6 +538,7 @@ class MainActivity : ComponentActivity(), Host {
             c.show(WindowInsetsCompat.Type.systemBars())
             lockOrientation(null)
         }
+        applyWindowSecurity()
     }
 
     override fun lockOrientation(orientation: Int?) {
@@ -464,8 +563,8 @@ class MainActivity : ComponentActivity(), Host {
 
     override fun verifyUser(title: String, cb: (Boolean) -> Unit) {
         if (!canAuthenticate()) { cb(true); return }
-        ownSheetOpen = true
-        authenticate(title) { ok -> ownSheetOpen = false; cb(ok) }
+        beginOwnSheet()
+        authenticate(title) { ok -> endOwnSheet(); cb(ok) }
     }
 
     /** Android's print dialog (printers, or "Save as PDF") for a PDF that GeckoView rendered. */
@@ -478,6 +577,7 @@ class MainActivity : ComponentActivity(), Host {
             runOnUiThread {
                 if (!ok) { done(false); snack("Couldn't print this page"); return@runOnUiThread }
                 var finished = false
+                beginOwnSheet()
                 val adapter = object : android.print.PrintDocumentAdapter() {
                     override fun onLayout(
                         old: android.print.PrintAttributes?, new: android.print.PrintAttributes?, signal: android.os.CancellationSignal?,
@@ -499,9 +599,9 @@ class MainActivity : ComponentActivity(), Host {
                         }.onFailure { cb.onWriteFailed(it.message) }
                     }
 
-                    override fun onFinish() { done(finished) }
+                    override fun onFinish() { endOwnSheet(); done(finished) }
                 }
-                runCatching { pm.print(title.ifBlank { "Ark" }, adapter, null) }.onFailure { done(false); snack("Printing isn't available") }
+                runCatching { pm.print(title.ifBlank { "Ark" }, adapter, null) }.onFailure { endOwnSheet(); done(false); snack("Printing isn't available") }
             }
         }.start()
     }
@@ -511,8 +611,8 @@ class MainActivity : ComponentActivity(), Host {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search or say a website")
-        ownSheetOpen = true
-        runCatching { voiceLauncher.launch(i) }.onFailure { ownSheetOpen = false; snack("Voice input isn't available on this device") }
+        beginOwnSheet()
+        runCatching { voiceLauncher.launch(i) }.onFailure { endOwnSheet(); snack("Voice input isn't available on this device") }
     }
 
     fun askNotificationsOnce() {

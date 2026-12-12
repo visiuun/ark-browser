@@ -98,7 +98,7 @@ fun SummaryScreen(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val session = remember(tab.id, tab.url, tab.private) { SummaryChat.sessionFor(tab) }
-    val aiAllowed = !tab.private && Prefs.aiSummary == 1
+    val aiAllowed = dev.vis.ark.security.AiSettingsPolicy.canRunAi(Prefs.aiSummary, tab.private)
 
     var draft by rememberSaveable(tab.id, tab.url) { mutableStateOf("") }
     var editingTurnId by rememberSaveable(tab.id, tab.url) { mutableStateOf<Long?>(null) }
@@ -121,6 +121,9 @@ fun SummaryScreen(
     LaunchedEffect(session.extracted, aiAllowed) {
         if (aiAllowed && session.extracted != null) {
             SummaryChat.ensureAiSummary(session)
+        } else if (!aiAllowed) {
+            editingTurnId = null
+            pendingEditConfirm = null
         }
     }
     // Smart auto-scroll: follow streaming output only while the user hasn't scrolled up to read earlier content.
@@ -396,11 +399,12 @@ fun SummaryScreen(
                             val hasSubsequent = idx < session.turns.lastIndex
                             UserMessageBubble(
                                 turn = turn,
+                                canEdit = aiAllowed && !session.isGenerating,
                                 isEditing = isEditingThis,
                                 editingText = editingText,
                                 onEditingTextChange = { editingText = it },
                                 onStartEdit = {
-                                    if (!session.isGenerating) {
+                                    if (aiAllowed && !session.isGenerating) {
                                         editingTurnId = turn.id
                                         editingText = turn.text
                                     }
@@ -408,7 +412,7 @@ fun SummaryScreen(
                                 onCancelEdit = { editingTurnId = null },
                                 onSaveEdit = {
                                     val cleaned = editingText.trim()
-                                    if (cleaned.isEmpty()) return@UserMessageBubble
+                                    if (cleaned.isEmpty() || !aiAllowed) return@UserMessageBubble
                                     if (hasSubsequent) {
                                         pendingEditConfirm = turn.id to cleaned
                                     } else {
@@ -421,7 +425,7 @@ fun SummaryScreen(
                         } else {
                             AssistantMessageCard(
                                 turn = turn,
-                                canModify = !session.isGenerating,
+                                canModify = aiAllowed && !session.isGenerating,
                                 onStop = { SummaryChat.stop(session) },
                                 onCopy = { copyText("Answer", turn.text) },
                                 onShare = { Browser.host?.share(turn.text, tab.url) },
@@ -570,6 +574,7 @@ fun SummaryScreen(
 @Composable
 private fun UserMessageBubble(
     turn: SummaryChat.Turn,
+    canEdit: Boolean,
     isEditing: Boolean,
     editingText: String,
     onEditingTextChange: (String) -> Unit,
@@ -631,12 +636,18 @@ private fun UserMessageBubble(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Edit") },
-                        leadingIcon = { MIcon(Sym.Edit, null, Modifier.size(18.dp)) },
-                        onClick = { menuExpanded = false; onStartEdit() },
-                    )
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    properties = arkPopupProperties(),
+                ) {
+                    if (canEdit) {
+                        DropdownMenuItem(
+                            text = { Text("Edit") },
+                            leadingIcon = { MIcon(Sym.Edit, null, Modifier.size(18.dp)) },
+                            onClick = { menuExpanded = false; onStartEdit() },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Copy") },
                         leadingIcon = { MIcon(Sym.ContentCopy, null, Modifier.size(18.dp)) },

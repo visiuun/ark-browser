@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -26,32 +28,62 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.vis.ark.R
 
 /** Covers the whole app while the app lock is engaged. */
 @Composable
-fun LockScreen(onUnlock: () -> Unit, onLeave: () -> Unit) {
+fun LockScreen(
+    onUnlock: () -> Unit,
+    onLeave: () -> Unit,
+    title: String? = null,
+    cancelled: Boolean = false,
+) {
     val cs = MaterialTheme.colorScheme
     BackHandler(onBack = onLeave)
-    Surface(Modifier.fillMaxSize(), color = cs.surface) {
+    Surface(Modifier.fillMaxSize().testTag("app_lock_screen"), color = cs.surface) {
         Column(
-            Modifier.fillMaxSize().padding(32.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Surface(onClick = onUnlock, shape = CircleShape, color = cs.primaryContainer, modifier = Modifier.size(112.dp)) {
-                Box(contentAlignment = Alignment.Center) { MIcon(Sym.Fingerprint, "Unlock", Modifier.size(60.dp), tint = cs.onPrimaryContainer) }
+            Surface(
+                onClick = onUnlock,
+                shape = CircleShape,
+                color = cs.primaryContainer,
+                modifier = Modifier.size(112.dp).testTag("app_lock_icon_button"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    MIcon(Sym.Fingerprint, stringResource(R.string.lock_screen_unlock), Modifier.size(60.dp), tint = cs.onPrimaryContainer)
+                }
             }
             Spacer(Modifier.height(28.dp))
-            Text("Ark is locked", style = MaterialTheme.typography.headlineMedium, color = cs.onSurface)
+            Text(
+                title ?: stringResource(R.string.lock_screen_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = cs.onSurface,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Use your fingerprint, face or screen lock to open your tabs.",
-                style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center,
+                if (cancelled) stringResource(R.string.lock_screen_cancelled) else stringResource(R.string.lock_screen_subtitle),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (cancelled) cs.error else cs.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(28.dp))
-            Button(onClick = onUnlock) { Text("Unlock") }
+            Button(
+                onClick = onUnlock,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("app_lock_unlock_button"),
+            ) {
+                Text(stringResource(R.string.lock_screen_unlock))
+            }
         }
     }
 }

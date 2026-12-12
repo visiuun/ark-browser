@@ -193,6 +193,48 @@ object Search {
         return searchUrl(t)
     }
 
+    private val disallowedHomepageSchemes = listOf("javascript:", "data:", "file:", "blob:", "content:", "intent:")
+
+    /**
+     * Validates a custom homepage URL entered in Settings › Home › A page.
+     * Returns [Result.success] with the normalized URL (or empty string if cleared),
+     * or [Result.failure] with a user-facing error message.
+     */
+    fun validateHomepageUrl(raw: String): Result<String> {
+        val t = raw.trim()
+        if (t.isEmpty()) return Result.success("")
+        if (t.any { it.isWhitespace() }) {
+            return Result.failure(IllegalArgumentException("Homepage address cannot contain spaces"))
+        }
+        val lower = t.lowercase()
+        if (disallowedHomepageSchemes.any { lower.startsWith(it) }) {
+            return Result.failure(IllegalArgumentException("Only http:// and https:// website addresses are allowed"))
+        }
+        if (lower.contains("://") && !lower.startsWith("http://") && !lower.startsWith("https://")) {
+            return Result.failure(IllegalArgumentException("Only http:// and https:// website addresses are allowed"))
+        }
+        val candidate = if (lower.startsWith("http://") || lower.startsWith("https://")) {
+            t
+        } else if (t.startsWith("localhost") || Regex("""^\d+\.\d+\.\d+\.\d+(:\d+)?(/.*)?$""").matches(t)) {
+            "http://$t"
+        } else {
+            "https://$t"
+        }
+        val uri = runCatching { URI(candidate) }.getOrNull()
+            ?: return Result.failure(IllegalArgumentException("Enter a valid website address (e.g. duckduckgo.com)"))
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase()?.takeIf { it.isNotBlank() }
+        if ((scheme != "https" && scheme != "http") || host == null) {
+            return Result.failure(IllegalArgumentException("Enter a valid website address (e.g. duckduckgo.com)"))
+        }
+        val isLocal = host in localHosts || host.endsWith(".local") ||
+            Regex("""^\d{1,3}(\.\d{1,3}){3}$""").matches(host)
+        if (!isLocal && (!host.contains('.') || host.startsWith('.') || host.endsWith('.'))) {
+            return Result.failure(IllegalArgumentException("Enter a valid website address with a domain (e.g. duckduckgo.com)"))
+        }
+        return Result.success(t)
+    }
+
     private val trackers = setOf(
         "fbclid", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "msclkid", "mc_cid", "mc_eid", "igshid", "igsh", "yclid", "twclid", "ttclid",
         "li_fat_id", "_hsenc", "_hsmi", "hsctatracking", "vero_id", "vero_conv", "oly_anon_id", "oly_enc_id", "s_cid", "mkt_tok", "ref_src", "ref_url", "si", "spm", "srsltid",

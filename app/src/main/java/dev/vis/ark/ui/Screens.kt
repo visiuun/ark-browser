@@ -4,6 +4,11 @@ package dev.vis.ark.ui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +81,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.vis.ark.MainActivity
+import dev.vis.ark.R
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Downloads
 import dev.vis.ark.browser.Engine
@@ -83,6 +90,12 @@ import dev.vis.ark.data.HistoryEntry
 import dev.vis.ark.data.HistoryStore
 import dev.vis.ark.data.Prefs
 import dev.vis.ark.net.Net
+import dev.vis.ark.security.AdBlockSettingsVisibility
+import dev.vis.ark.security.AiSettingsPolicy
+import dev.vis.ark.security.AppLockController
+import dev.vis.ark.security.AutoLockTimeout
+import dev.vis.ark.security.HomeSettingsVisibility
+import dev.vis.ark.security.WindowSecurityPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -125,7 +138,9 @@ fun SettingsScreen(
     var burnDialog by remember { mutableStateOf(false) }
     var profilesDialog by remember { mutableStateOf(false) }
     var appsDialog by remember { mutableStateOf(false) }
+    var autoLockDialog by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
     val listState = rememberLazyListState()
     fun apply() = Engine.applySettings()
     LaunchedEffect(Unit) {
@@ -246,71 +261,220 @@ fun SettingsScreen(
                 ) { Prefs.autoOpenKeyboard = it }
             }
 
-            item { SectionLabel("Home") }
-            item {
-                ChoiceGroup("Homepage", listOf("Ark home", "Blank", "A page"), Prefs.homeMode, index = 0, count = if (Prefs.homeMode == 2) 2 else 1) { Prefs.homeMode = it }
-            }
-            if (Prefs.homeMode == 2) item {
-                TextRow("Homepage address", Prefs.homeUrl, "e.g. duckduckgo.com", 1, 2) { Prefs.homeUrl = it }
-            }
-            item {
-                Text(
-                    when (Prefs.homeMode) {
-                        1 -> "New tabs show just the Ark logo, like Arc. Tap it to search."
-                        2 -> "New tabs open this page. Long-press + for a private search."
-                        else -> "Clock, weather, pinned sites, Wikipedia and Hacker News. Customise it below."
-                    },
-                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
-                )
-            }
-            item { ChoiceGroup("Clock", listOf("System", "12-hour", "24-hour"), Prefs.clock, index = 0, count = 7) { Prefs.clock = it } }
-            item { ToggleRow("Weather", Prefs.homeWeather, 1, 7, "Open-Meteo, no account needed") { Prefs.homeWeather = it } }
-            item { TextRow("Weather city", Prefs.weatherCity, "Leave empty to use your location", 2, 7) { Prefs.weatherCity = it } }
-            item { ToggleRow("Fahrenheit", Prefs.fahrenheit, 3, 7) { Prefs.fahrenheit = it } }
-            item { ToggleRow("Wikipedia", Prefs.homeWiki, 4, 7, "Featured article, news, on this day") { Prefs.homeWiki = it } }
-            item { ToggleRow("Hacker News", Prefs.homeHN, 5, 7) { Prefs.homeHN = it } }
-            item { ToggleRow("Recently visited", Prefs.homeRecent, 6, 7) { Prefs.homeRecent = it } }
-
-            item { SectionLabel("Ad blocker") }
-            item {
-                val ubo = Engine.adBlocker
-                ToggleRow(
-                    "Block ads", Prefs.adBlock && ubo?.metaData?.enabled != false, 0, 2,
-                    when {
-                        Engine.adBlockInstalling.value -> "Setting up uBlock Origin…"
-                        ubo != null -> "uBlock Origin ${ubo.metaData.version} · ads, trackers, malware & annoyances"
-                        else -> "uBlock Origin — open-source, built in"
-                    },
-                ) { Engine.setAdBlock(activity, it) }
-            }
-            item {
-                ClickRow("Filters & allowed sites", "Choose filter lists, allow ads on sites you support", 1, 2) {
-                    val url = Engine.adBlocker?.metaData?.optionsPageUrl
-                    if (url != null) { Browser.newTab(url); onCloseAll() } else Browser.host?.snack("Turn on the ad blocker first")
+            item { SectionLabel(stringResource(R.string.settings_home_section)) }
+            item(key = "home_section_controls") {
+                val homeVis = HomeSettingsVisibility.forState(Prefs.homeMode, Prefs.homeWeather)
+                Column {
+                    ChoiceGroup(
+                        stringResource(R.string.settings_homepage_title),
+                        listOf("Ark home", "Blank", "A page"),
+                        Prefs.homeMode,
+                        index = 0,
+                        count = if (homeVis.showCustomHomepageUrl) 2 else 1,
+                    ) { Prefs.homeMode = it }
+                    AnimatedVisibility(
+                        visible = homeVis.showCustomHomepageUrl,
+                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        val savedMsg = stringResource(R.string.settings_homepage_saved)
+                        ValidatedHomepageRow(
+                            title = stringResource(R.string.settings_homepage_address_title),
+                            value = Prefs.homeUrl,
+                            hint = stringResource(R.string.settings_homepage_address_hint),
+                            index = 1,
+                            count = 2,
+                            onSave = { validUrl ->
+                                Prefs.homeUrl = validUrl
+                                if (validUrl.isNotBlank()) Browser.host?.snack(savedMsg)
+                            },
+                        )
+                    }
+                    Text(
+                        when (Prefs.homeMode) {
+                            HomeSettingsVisibility.MODE_BLANK -> stringResource(R.string.settings_homepage_desc_blank)
+                            HomeSettingsVisibility.MODE_CUSTOM_PAGE -> stringResource(R.string.settings_homepage_desc_page)
+                            else -> stringResource(R.string.settings_homepage_desc_ark)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+                    )
+                    AnimatedVisibility(
+                        visible = homeVis.showArkHomeOptions,
+                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        val weatherCount = if (homeVis.showWeatherDetails) 7 else 5
+                        val afterWeather = if (homeVis.showWeatherDetails) 4 else 2
+                        Column {
+                            ChoiceGroup(
+                                stringResource(R.string.settings_home_clock),
+                                listOf("System", "12-hour", "24-hour"),
+                                Prefs.clock,
+                                index = 0,
+                                count = weatherCount,
+                            ) { Prefs.clock = it }
+                            ToggleRow(
+                                stringResource(R.string.settings_home_weather),
+                                Prefs.homeWeather,
+                                1,
+                                weatherCount,
+                                stringResource(R.string.settings_home_weather_subtitle),
+                                modifier = Modifier.testTag("settings_home_weather_toggle"),
+                            ) { Prefs.homeWeather = it }
+                            AnimatedVisibility(
+                                visible = homeVis.showWeatherDetails,
+                                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                                exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                            ) {
+                                Column {
+                                    TextRow(
+                                        stringResource(R.string.settings_home_weather_city),
+                                        Prefs.weatherCity,
+                                        stringResource(R.string.settings_home_weather_city_hint),
+                                        2,
+                                        weatherCount,
+                                    ) { Prefs.weatherCity = it }
+                                    ToggleRow(
+                                        stringResource(R.string.settings_home_fahrenheit),
+                                        Prefs.fahrenheit,
+                                        3,
+                                        weatherCount,
+                                        modifier = Modifier.testTag("settings_home_fahrenheit_toggle"),
+                                    ) { Prefs.fahrenheit = it }
+                                }
+                            }
+                            ToggleRow(
+                                stringResource(R.string.settings_home_wikipedia),
+                                Prefs.homeWiki,
+                                afterWeather,
+                                weatherCount,
+                                stringResource(R.string.settings_home_wikipedia_subtitle),
+                                modifier = Modifier.testTag("settings_home_wiki_toggle"),
+                            ) { Prefs.homeWiki = it }
+                            ToggleRow(
+                                stringResource(R.string.settings_home_hacker_news),
+                                Prefs.homeHN,
+                                afterWeather + 1,
+                                weatherCount,
+                                modifier = Modifier.testTag("settings_home_hn_toggle"),
+                            ) { Prefs.homeHN = it }
+                            ToggleRow(
+                                stringResource(R.string.settings_home_recently_visited),
+                                Prefs.homeRecent,
+                                afterWeather + 2,
+                                weatherCount,
+                                modifier = Modifier.testTag("settings_home_recent_toggle"),
+                            ) { Prefs.homeRecent = it }
+                        }
+                    }
                 }
             }
 
-            item { SectionLabel("AI") }
-            item {
-                ToggleRow(
-                    "AI answers & summaries", Prefs.aiSummary == 1, 0, 4,
-                    "Sends a page's text to your AI provider when you tap Summarize or Browse for me. Off: summaries are made on your device. Never used in private tabs.",
-                ) { Prefs.aiSummary = if (it) 1 else 2 }
+            item { SectionLabel(stringResource(R.string.settings_adblock_section)) }
+            item(key = "ad_block_section_controls") {
+                val ubo = Engine.adBlocker
+                val adBlockOn = Prefs.adBlock && ubo?.metaData?.enabled != false
+                val adBlockVis = AdBlockSettingsVisibility.forState(adBlockOn)
+                val adBlockRows = if (adBlockVis.showFilters && adBlockVis.showAllowedSites) 3 else 1
+                val enableFirstMsg = stringResource(R.string.settings_adblock_enable_first)
+                Column {
+                    ToggleRow(
+                        title = stringResource(R.string.settings_adblock_toggle_title),
+                        checked = adBlockOn,
+                        index = 0,
+                        count = adBlockRows,
+                        subtitle = when {
+                            Engine.adBlockInstalling.value -> "Setting up uBlock Origin…"
+                            ubo != null -> "uBlock Origin ${ubo.metaData.version} · ads, trackers, malware & annoyances"
+                            else -> "uBlock Origin — open-source, built in"
+                        },
+                        modifier = Modifier.testTag("settings_block_ads_toggle"),
+                    ) { Engine.setAdBlock(activity, it) }
+                    AnimatedVisibility(
+                        visible = adBlockVis.showFilters && adBlockVis.showAllowedSites,
+                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        Column {
+                            ClickRow(
+                                title = stringResource(R.string.settings_adblock_filters_title),
+                                subtitle = stringResource(R.string.settings_adblock_filters_subtitle),
+                                index = 1,
+                                count = 3,
+                                modifier = Modifier.testTag("settings_adblock_filters_row"),
+                            ) {
+                                val url = Engine.adBlockFiltersUrl()
+                                if (url != null) { Browser.newTab(url); onCloseAll() } else Browser.host?.snack(enableFirstMsg)
+                            }
+                            ClickRow(
+                                title = stringResource(R.string.settings_adblock_allowed_sites_title),
+                                subtitle = stringResource(R.string.settings_adblock_allowed_sites_subtitle),
+                                index = 2,
+                                count = 3,
+                                modifier = Modifier.testTag("settings_adblock_allowed_sites_row"),
+                            ) {
+                                val url = Engine.adBlockAllowedSitesUrl()
+                                if (url != null) { Browser.newTab(url); onCloseAll() } else Browser.host?.snack(enableFirstMsg)
+                            }
+                        }
+                    }
+                }
             }
-            item {
-                val p = dev.vis.ark.browser.Ai.provider
-                ClickRow("AI provider", if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "", 1, 4) { onOpen(Screen.Ai) }
-            }
-            item { ToggleRow("Browse for me", Prefs.browseForMe, 2, 4, "A button in search that reads the top results and answers with sources") { Prefs.browseForMe = it } }
-            item {
-                ToggleRow(
-                    "Pinch to summarize",
-                    Prefs.pinchToSummarize,
-                    3,
-                    4,
-                    "Pinch inward with two fingers on any webpage to open Summarize",
-                ) { Prefs.pinchToSummarize = it }
+
+            item { SectionLabel(stringResource(R.string.settings_ai_section)) }
+            item(key = "ai_section_controls") {
+                val aiVis = AiSettingsPolicy.visibilityFor(Prefs.aiSummary)
+                val aiRows = if (aiVis.aiEnabled) 4 else 1
+                Column {
+                    ToggleRow(
+                        title = stringResource(R.string.settings_ai_master_title),
+                        checked = aiVis.aiEnabled,
+                        index = 0,
+                        count = aiRows,
+                        subtitle = stringResource(R.string.settings_ai_master_subtitle),
+                        modifier = Modifier.testTag("settings_ai_master_toggle"),
+                    ) { enabled ->
+                        Prefs.aiSummary = if (enabled) AiSettingsPolicy.STATE_ENABLED else AiSettingsPolicy.STATE_DISABLED
+                        if (!enabled) {
+                            dev.vis.ark.browser.SummaryChat.cancelActiveAiRequests()
+                            dev.vis.ark.browser.BrowseForMe.cancelAllActive()
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = aiVis.aiEnabled,
+                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        Column {
+                            val p = dev.vis.ark.browser.Ai.provider
+                            ClickRow(
+                                title = stringResource(R.string.settings_ai_provider_title),
+                                subtitle = if (p.id == "pollinations") "Free, no account · Pollinations" else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup" else "",
+                                index = 1,
+                                count = 4,
+                                modifier = Modifier.testTag("settings_ai_provider_row"),
+                            ) { onOpen(Screen.Ai) }
+                            ToggleRow(
+                                title = stringResource(R.string.settings_ai_browse_for_me_title),
+                                checked = Prefs.browseForMe,
+                                index = 2,
+                                count = 4,
+                                subtitle = stringResource(R.string.settings_ai_browse_for_me_subtitle),
+                                modifier = Modifier.testTag("settings_browse_for_me_toggle"),
+                            ) { Prefs.browseForMe = it }
+                            ToggleRow(
+                                title = stringResource(R.string.settings_ai_pinch_title),
+                                checked = Prefs.pinchToSummarize,
+                                index = 3,
+                                count = 4,
+                                subtitle = stringResource(R.string.settings_ai_pinch_subtitle),
+                                modifier = Modifier.testTag("settings_pinch_to_summarize_toggle"),
+                            ) { Prefs.pinchToSummarize = it }
+                        }
+                    }
+                }
             }
 
             item { SectionLabel("Privacy & security") }
@@ -321,19 +485,21 @@ fun SettingsScreen(
             item { ClickRow("Secure DNS (DNS over HTTPS)", Engine.dohName(), 4, 6) { onOpen(Screen.SecureDns) } }
             item {
                 ToggleRow(
-                    "Screenshot restriction",
+                    stringResource(R.string.settings_screenshot_restriction_title),
                     Prefs.blockScreenshots,
                     5,
                     6,
-                    "Prevent screenshots, screen recordings, and supported screen sharing from capturing browser content",
+                    stringResource(R.string.settings_screenshot_restriction_subtitle),
+                    modifier = Modifier.testTag("settings_screenshot_restriction_toggle"),
                 ) { on ->
                     Prefs.blockScreenshots = on
                     activity.applyWindowSecurity()
+                    WindowSecurityPolicy.reapplyAllActiveActivities(isPrivateTabActive = Browser.current?.private == true)
                 }
             }
 
             item { SectionLabel("Forget & lock") }
-            val fireRows = if (Prefs.forget) 5 else 2
+            val fireRows = if (Prefs.forget) 4 else 1
             item {
                 ToggleRow(
                     "Forget everything when closed", Prefs.forget, 0, fireRows,
@@ -348,19 +514,87 @@ fun SettingsScreen(
                 }
                 item { ClickRow("Forget now", "Erase this session and start fresh", 3, fireRows) { burnDialog = true } }
             }
-            item {
-                ToggleRow(
-                    "App lock", Prefs.appLock, fireRows - 1, fireRows,
-                    "Fingerprint, face or your screen lock to open Ark. Hides Ark's preview in Recents on Android 13+.",
-                ) { on ->
-                    if (!on) {
-                        Prefs.appLock = false; activity.applyWindowSecurity()
-                    } else if (!activity.canAuthenticate()) {
-                        Browser.host?.snack("Set up a screen lock or fingerprint in Android settings first", "Settings") {
-                            runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }
+            item(key = "app_lock_group") {
+                val enableTitle = stringResource(R.string.auth_enable_app_lock_title)
+                val disableTitle = stringResource(R.string.auth_disable_app_lock_title)
+                val confirmSubtitle = stringResource(R.string.auth_confirm_identity)
+                val noLockMsg = stringResource(R.string.auth_no_screen_lock)
+                val disabledNoLockMsg = stringResource(R.string.auth_disabled_no_lock)
+                val settingsLabel = stringResource(R.string.action_settings)
+                val appLockRows = if (Prefs.appLock) 3 else 1
+                Column(Modifier.padding(top = 10.dp)) {
+                    ToggleRow(
+                        title = stringResource(R.string.settings_app_lock_title),
+                        checked = Prefs.appLock,
+                        index = 0,
+                        count = appLockRows,
+                        subtitle = stringResource(R.string.settings_app_lock_subtitle),
+                        modifier = Modifier.testTag("settings_app_lock_toggle"),
+                    ) { on ->
+                        if (on) {
+                            if (!activity.canAuthenticate()) {
+                                Browser.host?.snack(noLockMsg, settingsLabel) {
+                                    runCatching { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }
+                                }
+                            } else {
+                                activity.authenticate(enableTitle, confirmSubtitle) { ok ->
+                                    if (ok) {
+                                        Prefs.appLock = true
+                                        AppLockController.onAppLockEnabled()
+                                        activity.applyWindowSecurity()
+                                        WindowSecurityPolicy.reapplyAllActiveActivities(isPrivateTabActive = Browser.current?.private == true)
+                                    }
+                                }
+                            }
+                        } else {
+                            if (!activity.canAuthenticate()) {
+                                Prefs.appLock = false
+                                AppLockController.onAppLockDisabled()
+                                activity.applyWindowSecurity()
+                                WindowSecurityPolicy.reapplyAllActiveActivities(isPrivateTabActive = Browser.current?.private == true)
+                                Browser.host?.snack(disabledNoLockMsg)
+                            } else {
+                                activity.authenticate(disableTitle, confirmSubtitle) { ok ->
+                                    if (ok) {
+                                        Prefs.appLock = false
+                                        AppLockController.onAppLockDisabled()
+                                        activity.applyWindowSecurity()
+                                        WindowSecurityPolicy.reapplyAllActiveActivities(isPrivateTabActive = Browser.current?.private == true)
+                                    }
+                                }
+                            }
                         }
-                    } else activity.authenticate("Turn on app lock", "Confirm it's you") { ok ->
-                        if (ok) { Prefs.appLock = true; activity.applyWindowSecurity() }
+                    }
+                    AnimatedVisibility(
+                        visible = Prefs.appLock,
+                        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+                        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+                    ) {
+                        Column {
+                            ClickRow(
+                                title = stringResource(R.string.settings_auto_lock_timeout_title),
+                                subtitle = AutoLockTimeout.fromId(Prefs.appLockTimeout).label,
+                                index = 1,
+                                count = 3,
+                                modifier = Modifier.testTag("settings_auto_lock_timeout_row"),
+                            ) { autoLockDialog = true }
+                            ToggleRow(
+                                title = stringResource(R.string.settings_hide_recents_title),
+                                checked = Prefs.hideRecentsPreview,
+                                index = 2,
+                                count = 3,
+                                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    stringResource(R.string.settings_hide_recents_subtitle)
+                                } else {
+                                    stringResource(R.string.settings_hide_recents_subtitle_legacy)
+                                },
+                                modifier = Modifier.testTag("settings_hide_recents_toggle"),
+                            ) { hide ->
+                                Prefs.hideRecentsPreview = hide
+                                activity.applyWindowSecurity()
+                                WindowSecurityPolicy.reapplyAllActiveActivities(isPrivateTabActive = Browser.current?.private == true)
+                            }
+                        }
                     }
                 }
             }
@@ -494,6 +728,40 @@ fun SettingsScreen(
         dismissButton = { TextButton({ burnDialog = false }) { Text("Cancel") } },
         properties = arkDialogProperties(),
     )
+    if (autoLockDialog) {
+        val current = AutoLockTimeout.fromId(Prefs.appLockTimeout)
+        AlertDialog(
+            onDismissRequest = { autoLockDialog = false },
+            properties = arkDialogProperties(),
+            icon = { MIcon(Sym.Schedule, null) },
+            title = { Text(stringResource(R.string.settings_auto_lock_timeout_title)) },
+            text = {
+                Column {
+                    AutoLockTimeout.entries.forEach { opt ->
+                        val selected = opt == current
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton) {
+                                    Prefs.appLockTimeout = opt.id
+                                    autoLockDialog = false
+                                }
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 4.dp)
+                                .testTag("auto_lock_option_${opt.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Spacer(Modifier.width(10.dp))
+                            Text(opt.label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { autoLockDialog = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
 }
 
 /** Decoded profile pictures, by file and the time it was set, so lists don't decode them again. */
@@ -790,7 +1058,7 @@ fun AiProviderScreen(onBack: () -> Unit) {
                     // Not focusable, so the keyboard stays up and typing keeps filtering the list.
                     androidx.compose.material3.DropdownMenu(
                         expanded = menu && shown.isNotEmpty(), onDismissRequest = { menu = false },
-                        properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                        properties = arkPopupProperties(focusable = false),
                         modifier = Modifier.heightIn(max = 320.dp),
                     ) {
                         shown.forEach { m ->
@@ -969,8 +1237,8 @@ internal fun ChoiceGroup(title: String, options: List<String>, selected: Int, en
 }
 
 @Composable
-internal fun ClickRow(title: String, subtitle: String?, index: Int, count: Int, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = segmentShape(index, count), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+internal fun ClickRow(title: String, subtitle: String?, index: Int, count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = segmentShape(index, count), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = modifier.fillMaxWidth().padding(bottom = 2.dp)) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -980,14 +1248,67 @@ internal fun ClickRow(title: String, subtitle: String?, index: Int, count: Int, 
 
 @Composable
 private fun TextRow(title: String, value: String, hint: String, index: Int, count: Int, onChange: (String) -> Unit) {
-    var v by remember { mutableStateOf(value) }
+    var v by rememberSaveable(value) { mutableStateOf(value) }
     SettingBlock(title, index, count) {
         OutlinedTextField(
             v, { v = it }, placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onChange(v.trim()) }),
-            trailingIcon = { if (v.trim() != value) TextButton({ onChange(v.trim()) }) { Text("Save") } },
+            trailingIcon = { if (v.trim() != value) TextButton({ onChange(v.trim()) }) { Text(stringResource(R.string.action_save)) } },
             modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ValidatedHomepageRow(
+    title: String,
+    value: String,
+    hint: String,
+    index: Int,
+    count: Int,
+    onSave: (String) -> Unit,
+) {
+    var text by rememberSaveable(value) { mutableStateOf(value) }
+    var error by rememberSaveable(value) { mutableStateOf<String?>(null) }
+    fun submit() {
+        Search.validateHomepageUrl(text)
+            .onSuccess { valid ->
+                error = null
+                text = valid
+                onSave(valid)
+            }
+            .onFailure { e ->
+                error = e.message ?: "Enter a valid website address"
+            }
+    }
+    SettingBlock(title, index, count) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = {
+                text = it
+                if (error != null) error = null
+            },
+            placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            singleLine = true,
+            isError = error != null,
+            supportingText = error?.let { msg -> { Text(msg) } },
+            shape = RoundedCornerShape(16.dp),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+            trailingIcon = {
+                if (text.trim() != value) {
+                    TextButton(
+                        onClick = { submit() },
+                        modifier = Modifier.testTag("settings_homepage_save_button"),
+                    ) { Text(stringResource(R.string.action_save)) }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("settings_homepage_url_input"),
         )
     }
 }

@@ -2,4 +2,67 @@
 <resources>
     <string name="widget_search_desc">Search the web with Ark</string>
     <string name="widget_pins_desc">Your pinned sites, one tap away</string>
+
+    <!-- App Lock & Security -->
+    <string name="settings_app_lock_title">App lock</string>
+    <string name="settings_app_lock_subtitle">Require fingerprint, face, or screen lock to open Ark</string>
+    <string name="settings_auto_lock_timeout_title">Auto-lock timeout</string>
+    <string name="settings_hide_recents_title">Hide preview in Recents</string>
+    <string name="settings_hide_recents_subtitle">Hide browser content from Android\'s recent apps screen</string>
+    <string name="settings_hide_recents_subtitle_legacy">Hide browser content from Android\'s recent apps screen. On Android 12 and older, this also blocks screenshots while enabled.</string>
+    <string name="settings_screenshot_restriction_title">Screenshot restriction</string>
+    <string name="settings_screenshot_restriction_subtitle">Prevent screenshots, screen recordings, and screen sharing from capturing browser content</string>
+    <string name="auth_enable_app_lock_title">Turn on app lock</string>
+    <string name="auth_disable_app_lock_title">Turn off app lock</string>
+    <string name="auth_confirm_identity">Confirm it\'s you</string>
+    <string name="auth_no_screen_lock">Set up a screen lock or fingerprint in Android settings first</string>
+    <string name="auth_paused_no_lock">App lock is paused: your phone has no screen lock</string>
+    <string name="auth_disabled_no_lock">App lock turned off: your phone has no screen lock</string>
+    <string name="lock_screen_title">Ark is locked</string>
+    <string name="lock_screen_subtitle">Use your fingerprint, face, or screen lock to open your tabs.</string>
+    <string name="lock_screen_unlock">Unlock</string>
+    <string name="lock_screen_cancelled">Authentication cancelled. Tap Unlock to try again.</string>
+
+    <!-- Context-Aware Ad Blocker Settings -->
+    <string name="settings_adblock_section">Ad blocker</string>
+    <string name="settings_adblock_toggle_title">Block ads</string>
+    <string name="settings_adblock_filters_title">Filters</string>
+    <string name="settings_adblock_filters_subtitle">Choose filter lists and custom blocking rules</string>
+    <string name="settings_adblock_allowed_sites_title">Allowed sites</string>
+    <string name="settings_adblock_allowed_sites_subtitle">Allow ads on sites you choose to support</string>
+    <string name="settings_adblock_enable_first">Turn on the ad blocker first</string>
+
+    <!-- Context-Aware AI Settings -->
+    <string name="settings_ai_section">AI</string>
+    <string name="settings_ai_master_title">AI answers &amp; summaries</string>
+    <string name="settings_ai_master_subtitle">Sends a page\'s text to your AI provider when you tap Summarize or Browse for me. Off: disables AI features and uses on-device summaries. Never used in private tabs.</string>
+    <string name="settings_ai_provider_title">AI provider</string>
+    <string name="settings_ai_browse_for_me_title">Browse for me</string>
+    <string name="settings_ai_browse_for_me_subtitle">A button in search that reads the top results and answers with sources</string>
+    <string name="settings_ai_pinch_title">Pinch to summarize</string>
+    <string name="settings_ai_pinch_subtitle">Pinch inward with two fingers on any webpage to open Summarize</string>
+    <string name="ai_disabled_notice">AI features are turned off in Settings</string>
+
+    <!-- Context-Aware Home Settings -->
+    <string name="settings_home_section">Home</string>
+    <string name="settings_homepage_title">Homepage</string>
+    <string name="settings_homepage_address_title">Homepage address</string>
+    <string name="settings_homepage_address_hint">e.g. duckduckgo.com</string>
+    <string name="settings_homepage_saved">Homepage address saved</string>
+    <string name="settings_homepage_desc_ark">Clock, weather, pinned sites, Wikipedia and Hacker News. Customise it below.</string>
+    <string name="settings_homepage_desc_blank">New tabs show just the Ark logo, like Arc. Tap it to search.</string>
+    <string name="settings_homepage_desc_page">New tabs open this page. Long-press + for a private search.</string>
+    <string name="settings_home_clock">Clock</string>
+    <string name="settings_home_weather">Weather</string>
+    <string name="settings_home_weather_subtitle">Open-Meteo, no account needed</string>
+    <string name="settings_home_weather_city">Weather city</string>
+    <string name="settings_home_weather_city_hint">Leave empty to use your location</string>
+    <string name="settings_home_fahrenheit">Fahrenheit</string>
+    <string name="settings_home_wikipedia">Wikipedia</string>
+    <string name="settings_home_wikipedia_subtitle">Featured article, news, on this day</string>
+    <string name="settings_home_hacker_news">Hacker News</string>
+    <string name="settings_home_recently_visited">Recently visited</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_settings">Settings</string>
 </resources>

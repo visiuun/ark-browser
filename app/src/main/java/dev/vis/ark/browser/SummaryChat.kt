@@ -113,6 +113,19 @@ object SummaryChat {
         }
     }
 
+    /**
+     * Cancels all in-flight AI summary and follow-up requests across open sessions when the user
+     * disables the master AI toggle in Settings, while preserving existing summaries and conversations.
+     */
+    fun cancelActiveAiRequests() {
+        sessions.values.forEach { s ->
+            s.summaryJob?.cancel()
+            s.summaryJob = null
+            s.aiLoading = false
+            stop(s)
+        }
+    }
+
     private fun cancelJobs(s: Session) {
         s.extractJob?.cancel()
         s.summaryJob?.cancel()
@@ -141,7 +154,7 @@ object SummaryChat {
                 session.extractFailed = true
                 return@launch
             }
-            if (!session.privateTab && Prefs.aiSummary == 1) {
+            if (dev.vis.ark.security.AiSettingsPolicy.canRunAi(Prefs.aiSummary, session.privateTab)) {
                 ensureAiSummary(session)
             }
         }
@@ -149,7 +162,7 @@ object SummaryChat {
 
     fun ensureAiSummary(session: Session, force: Boolean = false) {
         val ex = session.extracted ?: return
-        if (session.privateTab || Prefs.aiSummary != 1 || ex.text.length < 200) return
+        if (!dev.vis.ark.security.AiSettingsPolicy.canRunAi(Prefs.aiSummary, session.privateTab) || ex.text.length < 200) return
         if (!force && (session.aiSummary != null || session.aiLoading)) return
         session.summaryJob?.cancel()
         session.aiLoading = true
@@ -165,7 +178,7 @@ object SummaryChat {
     fun sendQuestion(session: Session, rawQuestion: String) {
         val q = rawQuestion.trim()
         if (q.isEmpty() || session.isGenerating) return
-        if (session.privateTab || Prefs.aiSummary != 1) return
+        if (!dev.vis.ark.security.AiSettingsPolicy.canRunAi(Prefs.aiSummary, session.privateTab)) return
         session.turns.add(Turn(nextTurnId++, Role.User, q))
         val replyTurn = Turn(nextTurnId++, Role.Assistant, "", streaming = true)
         session.turns.add(replyTurn)
@@ -176,6 +189,7 @@ object SummaryChat {
     fun editUserMessage(session: Session, turnId: Long, newContent: String) {
         val cleaned = newContent.trim()
         if (cleaned.isEmpty()) return
+        if (!dev.vis.ark.security.AiSettingsPolicy.canRunAi(Prefs.aiSummary, session.privateTab)) return
         val idx = session.turns.indexOfFirst { it.id == turnId && it.role == Role.User }
         if (idx < 0) return
         session.chatJob?.cancel()
@@ -191,6 +205,7 @@ object SummaryChat {
 
     /** Retries or regenerates an assistant response at [turnId] (dropping any turns after it). */
     fun regenerateAssistant(session: Session, turnId: Long) {
+        if (!dev.vis.ark.security.AiSettingsPolicy.canRunAi(Prefs.aiSummary, session.privateTab)) return
         val idx = session.turns.indexOfFirst { it.id == turnId && it.role == Role.Assistant }
         if (idx < 0) return
         session.chatJob?.cancel()

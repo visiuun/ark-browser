@@ -128,8 +128,8 @@ fun SearchSheetContent(
         dev.vis.ark.browser.Engine.warm(Search.resolve(q))
     }
 
-    // "Browse for me" next to searches: not for addresses, not in private mode, and only when turned on.
-    val canBrowse = !private && Prefs.browseForMe && Prefs.aiSummary != 2
+    // "Browse for me" next to searches: not for addresses, not in private mode, and only when AI + Browse for me are enabled.
+    val canBrowse = dev.vis.ark.security.AiSettingsPolicy.canUseBrowseForMe(Prefs.aiSummary, Prefs.browseForMe, private)
     fun go(text: String) {
         if (text.isBlank()) return
         Browser.open(text, inNewTab = newTab, private = private)

@@ -500,8 +500,11 @@ private fun RecentCard() {
 private val unusedPadding = PaddingValues(0.dp)
 
 /** The homepage from Settings, as a loadable URL — or null when Ark's own home (or the blank one) is in use. */
-fun homepageUrl(): String? =
-    if (Prefs.homeMode == 2 && Prefs.homeUrl.isNotBlank()) dev.vis.ark.browser.Search.resolve(Prefs.homeUrl.trim()) else null
+fun homepageUrl(): String? {
+    if (Prefs.homeMode != 2) return null
+    val validated = dev.vis.ark.browser.Search.validateHomepageUrl(Prefs.homeUrl).getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+    return dev.vis.ark.browser.Search.resolve(validated)
+}
 
 /** Arc-style empty new tab: just the app logo, which you can grab, throw and spin. Tap anywhere to search. */
 @Composable

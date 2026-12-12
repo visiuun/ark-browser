@@ -157,11 +157,12 @@ object Engine {
     val adBlocker: WebExtension? get() = extensions.firstOrNull { it.id == UBO_ID }
     var adBlockInstalling = androidx.compose.runtime.mutableStateOf(false)
 
-    /** Installs the bundled, Mozilla-signed uBlock Origin on first run (offline) and keeps it updated. */
+    /** Installs the bundled, Mozilla-signed uBlock Origin on first run (offline) and keeps it updated while enabled. */
     fun ensureAdBlocker(ctx: Context) {
         if (!Prefs.adBlock || adBlockInstalling.value) return
         val ctrl = runtime.webExtensionController
         ctrl.list().accept { list ->
+            if (!Prefs.adBlock) return@accept
             val ext = list?.firstOrNull { it.id == UBO_ID }
             if (ext == null) { installBundledUbo(ctx); return@accept }
             if (!ext.metaData.enabled) ctrl.enable(ext, WebExtensionController.EnableSource.USER).accept({ refreshExtensions() }, { })
@@ -177,6 +178,14 @@ object Engine {
         }
     }
 
+    /** Direct URL to uBlock Origin's Filter lists dashboard tab, preserving all user filter choices. */
+    fun adBlockFiltersUrl(): String? =
+        dev.vis.ark.security.AdBlockDashboardUrls.filtersUrl(adBlocker?.metaData?.optionsPageUrl)
+
+    /** Direct URL to uBlock Origin's Trusted / Allowed sites dashboard tab. */
+    fun adBlockAllowedSitesUrl(): String? =
+        dev.vis.ark.security.AdBlockDashboardUrls.allowedSitesUrl(adBlocker?.metaData?.optionsPageUrl)
+
     private fun installBundledUbo(ctx: Context) {
         adBlockInstalling.value = true
         val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -187,7 +196,12 @@ object Engine {
                 val ctrl = runtime.webExtensionController
                 val done = { ext: WebExtension? ->
                     adBlockInstalling.value = false
-                    if (ext != null) ctrl.setAllowedInPrivateBrowsing(ext, true)
+                    if (ext != null) {
+                        ctrl.setAllowedInPrivateBrowsing(ext, true)
+                        if (!Prefs.adBlock) {
+                            ctrl.disable(ext, WebExtensionController.EnableSource.USER).accept({ refreshExtensions() }, { })
+                        }
+                    }
                     Prefs.adBlockChecked = System.currentTimeMillis().toString()
                     refreshExtensions()
                 }
@@ -261,6 +275,12 @@ object Engine {
             ext == null && on -> ensureAdBlocker(ctx)
             ext != null -> (if (on) ctrl.enable(ext, WebExtensionController.EnableSource.USER) else ctrl.disable(ext, WebExtensionController.EnableSource.USER))
                 .accept { refreshExtensions() }
+            else -> ctrl.list().accept { list ->
+                val found = list?.firstOrNull { it.id == UBO_ID } ?: return@accept
+                if (!Prefs.adBlock && found.metaData.enabled) {
+                    ctrl.disable(found, WebExtensionController.EnableSource.USER).accept { refreshExtensions() }
+                }
+            }
         }
     }
 

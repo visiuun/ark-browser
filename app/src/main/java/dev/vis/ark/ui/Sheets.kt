@@ -112,7 +112,7 @@ fun TranslateContent(tab: Tab, onDone: () -> Unit) {
                     Text(name(target) ?: target, style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer, maxLines = 1)
                 }
             }
-            DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+            DropdownMenu(menu, onDismissRequest = { menu = false }, properties = arkPopupProperties(), modifier = Modifier.heightIn(max = 360.dp)) {
                 langs.forEach { l -> DropdownMenuItem(text = { Text(l.localizedDisplayName ?: l.code) }, onClick = { target = l.code; menu = false }) }
             }
         }
@@ -309,11 +309,20 @@ private fun InfoBlock(icon: String, title: String, body: String, tint: androidx.
 }
 
 @Composable
-fun ToggleRow(title: String, checked: Boolean, index: Int, count: Int, subtitle: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun ToggleRow(
+    title: String,
+    checked: Boolean,
+    index: Int,
+    count: Int,
+    subtitle: String? = null,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onChange: (Boolean) -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = segmentShape(index, count), color = cs.surfaceContainerHighest,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(segmentShape(index, count))
+        modifier = modifier.fillMaxWidth().padding(bottom = 2.dp).clip(segmentShape(index, count))
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
     ) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {

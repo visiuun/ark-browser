@@ -63,7 +63,7 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
     var running by remember { androidx.compose.runtime.mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val consented = Prefs.aiSummary == 1
+    val consented = dev.vis.ark.security.AiSettingsPolicy.isAiEnabled(Prefs.aiSummary)
 
     LaunchedEffect(job, run, consented) {
         if (!consented) return@LaunchedEffect

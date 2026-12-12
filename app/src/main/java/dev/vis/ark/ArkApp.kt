@@ -24,9 +24,30 @@ class ArkApp : Application() {
         // Start the engine here, before Android has even created the activity: Gecko loads its libraries on
         // its own thread while the window is being set up, instead of after it.
         Prefs.init(this)
+        dev.vis.ark.security.WindowSecurityPolicy.installGlobalActivityGuard(this)
         HistoryStore.init(this)
         Net.init(this)
         runCatching { Engine.init(this) }
+        registerScreenOffReceiver()
+    }
+
+    private fun registerScreenOffReceiver() {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+                if (intent?.action == android.content.Intent.ACTION_SCREEN_OFF) {
+                    dev.vis.ark.security.AppLockController.onScreenOff()
+                }
+            }
+        }
+        val filter = android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(receiver, filter)
+            }
+        }
     }
 
     private fun isMainProcess(): Boolean =

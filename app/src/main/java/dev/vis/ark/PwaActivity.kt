@@ -76,24 +76,46 @@ class PwaActivity : ComponentActivity(), Host {
     private var tab: Tab? = null
     private var app: WebApps.App? = null
     private var view: GeckoView? = null
-    /** Ark's app lock covers web app windows too. */
-    private var locked by mutableStateOf(false)
-    private var ownSheet = false
+    /** Ark's app lock covers web app windows too, sharing timeout and unlock state with MainActivity. */
+    private var ownSheetCount = 0
     private var authBusy = false
+    private var authCancelled by mutableStateOf(false)
+    private var pendingUrl: String? = null
     private var credCb: ((Boolean) -> Unit)? = null
+
+    private fun beginOwnSheet() {
+        ownSheetCount++
+        dev.vis.ark.security.AppLockController.beginExternalFlow()
+    }
+
+    private fun endOwnSheet() {
+        if (ownSheetCount > 0) {
+            ownSheetCount--
+            dev.vis.ark.security.AppLockController.endExternalFlow()
+        }
+    }
+
+    private fun setAuthActive(active: Boolean) {
+        authBusy = active
+        dev.vis.ark.security.AppLockController.setAuthInFlight(active)
+    }
+
     private val credLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val cb = credCb; credCb = null; authBusy = false; ownSheet = false
+        val cb = credCb; credCb = null
+        setAuthActive(false)
+        endOwnSheet()
         cb?.invoke(res.resultCode == RESULT_OK)
     }
 
     private var permCb: ((Boolean) -> Unit)? = null
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        endOwnSheet()
         val cb = permCb; permCb = null
         cb?.invoke(res.isNotEmpty() && res.values.all { it })
     }
     private var fileCb: ((Array<Uri>?) -> Unit)? = null
     private val fileLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        ownSheet = false
+        endOwnSheet()
         val cb = fileCb; fileCb = null
         val d = res.data
         cb?.invoke(
@@ -109,7 +131,9 @@ class PwaActivity : ComponentActivity(), Host {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        Prefs.init(this); HistoryStore.init(this); dev.vis.ark.net.Net.init(this); Engine.init(this)
+        Prefs.init(this)
+        applyWindowSecurity()
+        HistoryStore.init(this); dev.vis.ark.net.Net.init(this); Engine.init(this)
         Browser.init(this)
         val a = WebApps.get(intent.getStringExtra("app") ?: intent.data?.host)
         if (a == null) { finish(); return }
@@ -130,57 +154,91 @@ class PwaActivity : ComponentActivity(), Host {
         }
         tab = t
         Browser.openStandalone(t, t.url)
-        locked = Prefs.appLock
+        dev.vis.ark.security.AppLockController.onActivityCreated()
         applyWindowSecurity()
+        if (dev.vis.ark.security.AppLockController.locked) t.session?.setActive(false)
 
         setContent {
             ArkTheme {
-                val theme = a.theme?.let { Color(it) } ?: androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
-                val onTheme = if (theme.luminance() > 0.5f) Color.Black else Color.White
-                var splash by remember { mutableStateOf(true) }
-                LaunchedEffect(t.progress, t.loading) { if (t.progress >= 70 || (!t.loading && t.progress >= 100)) splash = false }
-                LaunchedEffect(Unit) { kotlinx.coroutines.delay(5_000); splash = false }
-                val ctl = WindowCompat.getInsetsController(window, window.decorView)
-                ctl.isAppearanceLightStatusBars = theme.luminance() > 0.5f
+                val isLocked = dev.vis.ark.security.AppLockController.locked
+                if (isLocked) {
+                    dev.vis.ark.ui.LockScreen(
+                        onUnlock = { unlock() },
+                        onLeave = { moveTaskToBack(true) },
+                        title = "${a.name} is locked",
+                        cancelled = authCancelled,
+                    )
+                } else {
+                    val theme = a.theme?.let { Color(it) } ?: androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+                    val onTheme = if (theme.luminance() > 0.5f) Color.Black else Color.White
+                    var splash by remember { mutableStateOf(true) }
+                    LaunchedEffect(t.progress, t.loading) { if (t.progress >= 70 || (!t.loading && t.progress >= 100)) splash = false }
+                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(5_000); splash = false }
+                    val ctl = WindowCompat.getInsetsController(window, window.decorView)
+                    ctl.isAppearanceLightStatusBars = theme.luminance() > 0.5f
 
-                BackHandler {
-                    when {
-                        Browser.prompts.isNotEmpty() -> Browser.prompts.firstOrNull()?.let { Browser.pop(it) }
-                        t.canBack -> t.session?.goBack()
-                        else -> finish()
+                    BackHandler {
+                        when {
+                            Browser.prompts.isNotEmpty() -> Browser.prompts.firstOrNull()?.let { Browser.pop(it) }
+                            t.canBack -> t.session?.goBack()
+                            else -> finish()
+                        }
                     }
-                }
-                Box(Modifier.fillMaxSize().background(theme)) {
-                    Column(Modifier.fillMaxSize().imePadding()) {
-                        if (!t.fullscreen) {
-                            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
-                            Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                // A page outside the app (a sign-in, say) shows which site it is.
-                                val away = !t.url.startsWith(a.scope) && t.url.startsWith("http")
-                                Text(if (away) t.host else t.displayTitle, color = onTheme, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
-                                IconButton(onClick = { Browser.newTab(t.url); openArk() }) { MIcon(Sym.OpenInBrowser, "Open in Ark", tint = onTheme) }
+                    Box(Modifier.fillMaxSize().background(theme)) {
+                        Column(Modifier.fillMaxSize().imePadding()) {
+                            if (!t.fullscreen) {
+                                Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
+                                Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    // A page outside the app (a sign-in, say) shows which site it is.
+                                    val away = !t.url.startsWith(a.scope) && t.url.startsWith("http")
+                                    Text(if (away) t.host else t.displayTitle, color = onTheme, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                                    IconButton(onClick = { Browser.newTab(t.url); openArk() }) { MIcon(Sym.OpenInBrowser, "Open in Ark", tint = onTheme) }
+                                }
+                                if (t.loading && !splash) LinearProgressIndicator(progress = { t.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp), color = onTheme, trackColor = theme)
                             }
-                            if (t.loading && !splash) LinearProgressIndicator(progress = { t.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp), color = onTheme, trackColor = theme)
+                            AndroidView(
+                                factory = { ctx ->
+                                    object : GeckoView(ctx) {
+                                        override fun onViewAdded(child: android.view.View?) {
+                                            super.onViewAdded(child)
+                                            dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+                                                child,
+                                                dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+                                            )
+                                        }
+                                    }.also { v ->
+                                        view = v
+                                        dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+                                            v,
+                                            dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+                                        )
+                                        t.session?.let { v.setSession(it) }
+                                    }
+                                },
+                                update = { v ->
+                                    @Suppress("UNUSED_EXPRESSION") Prefs.blockScreenshots
+                                    @Suppress("UNUSED_EXPRESSION") Prefs.hideRecentsPreview
+                                    @Suppress("UNUSED_EXPRESSION") dev.vis.ark.security.AppLockController.locked
+                                    dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+                                        v,
+                                        dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+                            )
                         }
-                        AndroidView(
-                            factory = { ctx -> GeckoView(ctx).also { v -> view = v; t.session?.let { v.setSession(it) } } },
-                            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
-                        )
-                    }
-                    // Splash: the app's icon on its own background, until the first page is mostly there.
-                    AnimatedVisibility(splash, exit = fadeOut()) {
-                        Box(Modifier.fillMaxSize().background(a.background?.let { Color(it) } ?: theme), contentAlignment = Alignment.Center) {
-                            if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)))
-                            else Text(a.name, color = onTheme, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+                        // Splash: the app's icon on its own background, until the first page is mostly there.
+                        AnimatedVisibility(splash, exit = fadeOut()) {
+                            Box(Modifier.fillMaxSize().background(a.background?.let { Color(it) } ?: theme), contentAlignment = Alignment.Center) {
+                                if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)))
+                                else Text(a.name, color = onTheme, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+                            }
                         }
-                    }
-                    val ctxReq = Browser.prompts.firstOrNull() as? Req.Context
-                    ArcSheet(ctxReq != null, onDismiss = { ctxReq?.let { Browser.pop(it) } }) {
-                        ctxReq?.let { r -> ContextMenuContent(r.tab, r.el, onDone = { Browser.pop(r) }) }
-                    }
-                    PromptHost()
-                    if (locked) Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.FilledTonalButton(onClick = { unlock() }) { MIcon(Sym.Fingerprint, null); Spacer(Modifier.size(8.dp)); Text("Unlock") }
+                        val ctxReq = Browser.prompts.firstOrNull() as? Req.Context
+                        ArcSheet(ctxReq != null, onDismiss = { ctxReq?.let { Browser.pop(it) } }) {
+                            ctxReq?.let { r -> ContextMenuContent(r.tab, r.el, onDone = { Browser.pop(r) }) }
+                        }
+                        PromptHost()
                     }
                 }
             }
@@ -188,54 +246,93 @@ class PwaActivity : ComponentActivity(), Host {
     }
 
     private fun applyWindowSecurity() {
-        if (Prefs.blockScreenshots) {
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        }
-        if (Build.VERSION.SDK_INT >= 33) {
-            setRecentsScreenshotEnabled(!Prefs.appLock && !Prefs.blockScreenshots)
-        }
+        dev.vis.ark.security.WindowSecurityPolicy.applyTo(
+            activity = this,
+            isLocked = dev.vis.ark.security.AppLockController.locked,
+            isPrivateTabActive = false,
+        )
     }
 
-    override fun onResume() { super.onResume(); applyWindowSecurity(); Browser.host = this; tab?.session?.setActive(true) }
+    override fun onResume() {
+        super.onResume()
+        applyWindowSecurity()
+        Browser.host = this
+        if (!dev.vis.ark.security.AppLockController.locked) tab?.session?.setActive(true)
+    }
 
     override fun onStart() {
         super.onStart()
-        if (locked && !authBusy) window.decorView.post { if (locked) unlock() }
+        val isLocked = dev.vis.ark.security.AppLockController.onActivityStarted()
+        applyWindowSecurity()
+        if (isLocked) {
+            tab?.session?.setActive(false)
+            if (!authBusy && !authCancelled) window.decorView.post {
+                if (dev.vis.ark.security.AppLockController.locked && !isFinishing && !authBusy && !authCancelled) unlock()
+            }
+        } else {
+            pendingUrl?.let { u -> pendingUrl = null; tab?.session?.loadUri(u) }
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        if (Prefs.appLock && !ownSheet && !authBusy && !isChangingConfigurations) locked = true
+        if (!isChangingConfigurations && !authBusy && ownSheetCount == 0) authCancelled = false
+        dev.vis.ark.security.AppLockController.onActivityStopped(isChangingConfigurations)
+        applyWindowSecurity()
     }
 
-    private fun unlock() = authenticate("Unlock ${app?.name ?: "Ark"}") { ok -> if (ok) locked = false }
+    private fun unlock() {
+        if (!Prefs.appLock) {
+            authCancelled = false
+            dev.vis.ark.security.AppLockController.onUnlocked()
+            applyWindowSecurity()
+            tab?.session?.setActive(true)
+            pendingUrl?.let { u -> pendingUrl = null; tab?.session?.loadUri(u) }
+            return
+        }
+        authCancelled = false
+        authenticate("Unlock ${app?.name ?: "Ark"}") { ok ->
+            if (ok) {
+                authCancelled = false
+                dev.vis.ark.security.AppLockController.onUnlocked()
+                applyWindowSecurity()
+                tab?.session?.setActive(true)
+                pendingUrl?.let { u -> pendingUrl = null; tab?.session?.loadUri(u) }
+            } else {
+                authCancelled = true
+            }
+        }
+    }
 
     /** Fingerprint, face or the phone's screen lock; straight through when the phone has no lock. */
     private fun authenticate(title: String, cb: (Boolean) -> Unit) {
         val km = getSystemService(android.app.KeyguardManager::class.java)
         if (km == null || !km.isDeviceSecure) { cb(true); return }
         if (authBusy) return
-        authBusy = true
+        setAuthActive(true)
         if (Build.VERSION.SDK_INT >= 30) {
-            android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle(title)
-                .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                .build().authenticate(android.os.CancellationSignal(), mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { authBusy = false; cb(true) }
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { authBusy = false; cb(false) }
-                })
-        } else {
-            @Suppress("DEPRECATION")
-            val i = km.createConfirmDeviceCredentialIntent(title, null)
-            if (i == null) { authBusy = false; cb(true); return }
-            credCb = cb; ownSheet = true
-            runCatching { credLauncher.launch(i) }.onFailure { authBusy = false; ownSheet = false; credCb = null; cb(false) }
+            val launched = runCatching {
+                android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle(title)
+                    .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                    .build().authenticate(android.os.CancellationSignal(), mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { setAuthActive(false); cb(true) }
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { setAuthActive(false); cb(false) }
+                    })
+            }.isSuccess
+            if (launched) return
         }
+        @Suppress("DEPRECATION")
+        val i = km.createConfirmDeviceCredentialIntent(title, null)
+        if (i == null) { setAuthActive(false); cb(false); return }
+        credCb = cb; beginOwnSheet()
+        runCatching { credLauncher.launch(i) }.onFailure { setAuthActive(false); endOwnSheet(); credCb = null; cb(false) }
     }
     override fun onPause() { super.onPause(); tab?.session?.setActive(false) }
 
     override fun onDestroy() {
+        repeat(ownSheetCount) { dev.vis.ark.security.AppLockController.endExternalFlow() }
+        ownSheetCount = 0
+        if (authBusy) setAuthActive(false)
         tab?.session?.close()
         if (Browser.host === this) Browser.host = null
         super.onDestroy()
@@ -243,7 +340,13 @@ class PwaActivity : ComponentActivity(), Host {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.getStringExtra("url")?.let { u -> tab?.session?.loadUri(u) }
+        val u = intent.getStringExtra("url") ?: return
+        if (dev.vis.ark.security.AppLockController.checkLockIfNeeded()) {
+            pendingUrl = u
+            applyWindowSecurity()
+        } else {
+            tab?.session?.loadUri(u)
+        }
     }
 
     // ------------------------------------------------------------ Host
@@ -256,7 +359,8 @@ class PwaActivity : ComponentActivity(), Host {
         val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) { cb(true); return }
         permCb?.invoke(false); permCb = cb
-        permLauncher.launch(missing.toTypedArray())
+        beginOwnSheet()
+        runCatching { permLauncher.launch(missing.toTypedArray()) }.onFailure { endOwnSheet(); permCb = null; cb(false) }
     }
 
     override fun pickFiles(mimeTypes: Array<String>, multiple: Boolean, capture: Boolean, cb: (Array<Uri>?) -> Unit) {
@@ -265,8 +369,8 @@ class PwaActivity : ComponentActivity(), Host {
             .setType(if (mimeTypes.size == 1) mimeTypes[0] else "*/*")
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
         if (mimeTypes.size > 1) get.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-        ownSheet = true
-        runCatching { fileLauncher.launch(Intent.createChooser(get, "Choose file")) }.onFailure { ownSheet = false; fileCb = null; cb(null) }
+        beginOwnSheet()
+        runCatching { fileLauncher.launch(Intent.createChooser(get, "Choose file")) }.onFailure { endOwnSheet(); fileCb = null; cb(null) }
     }
 
     override fun openExternal(uri: String): Boolean {
@@ -282,6 +386,12 @@ class PwaActivity : ComponentActivity(), Host {
         val c = WindowCompat.getInsetsController(window, window.decorView)
         if (on) { c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(WindowInsetsCompat.Type.systemBars()) }
         else c.show(WindowInsetsCompat.Type.systemBars())
+        applyWindowSecurity()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyWindowSecurity()
     }
 
     override fun lockOrientation(orientation: Int?) {
@@ -307,6 +417,7 @@ class PwaShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        dev.vis.ark.security.WindowSecurityPolicy.applyTo(this)
         val id = (if (Build.VERSION.SDK_INT >= 29) intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID) else null)?.removePrefix("share-")
         val app = WebApps.get(id) ?: WebApps.apps.firstOrNull { it.share != null }
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)

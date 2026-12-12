@@ -34,6 +34,12 @@ class BrowseForMe(val query: String) {
 
     suspend fun run() {
         sources.clear(); answer.value = null; error.value = null; step.value = "Searching the web…"
+        if (!dev.vis.ark.security.AiSettingsPolicy.isAiEnabled(dev.vis.ark.data.Prefs.aiSummary)) {
+            error.value = "AI features are turned off in Settings"
+            return
+        }
+        val currentJob = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+        if (currentJob != null) activeJobs.add(currentJob)
         try {
             val results = search(query).take(MAX_PAGES)
             if (results.isEmpty()) error("Nothing came up for that search")
@@ -51,6 +57,10 @@ class BrowseForMe(val query: String) {
             val read = sources.filter { it.status.value == Status.Read }
             if (read.isEmpty()) error("None of the pages could be read")
             kotlin.coroutines.coroutineContext.ensureActive()
+            if (!dev.vis.ark.security.AiSettingsPolicy.isAiEnabled(dev.vis.ark.data.Prefs.aiSummary)) {
+                error.value = "AI features are turned off in Settings"
+                return
+            }
             step.value = "Writing the answer…"
             // Split what the AI service accepts between the pages, after the instructions and each page's
             // "[n] title (url)" line.
@@ -67,12 +77,21 @@ class BrowseForMe(val query: String) {
             throw e
         } catch (e: Throwable) {
             error.value = e.message ?: "Something went wrong"
+        } finally {
+            if (currentJob != null) activeJobs.remove(currentJob)
         }
     }
 
     companion object {
         private const val MAX_PAGES = 5
         private const val UA = "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
+        private val activeJobs = java.util.Collections.synchronizedSet(mutableSetOf<kotlinx.coroutines.Job>())
+
+        /** Cancels any in-flight Browse for me requests when the master AI toggle is switched off. */
+        fun cancelAllActive() {
+            val snapshot = synchronized(activeJobs) { activeJobs.toList() }
+            snapshot.forEach { it.cancel() }
+        }
 
         private val SYSTEM = """
             You answer questions for a mobile browser using only the numbered web pages given to you.

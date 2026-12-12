@@ -337,10 +337,30 @@ fun Modifier.arkGradientBackground(privateMode: Boolean = false): Modifier {
         )
 }
 
-/** DialogProperties that enforce FLAG_SECURE on dialogs when screenshot restriction is enabled. */
+/** DialogProperties that enforce FLAG_SECURE on dialogs whenever the centralized window security policy requires it. */
 fun arkDialogProperties(dismissOnBackPress: Boolean = true, dismissOnClickOutside: Boolean = true) =
     androidx.compose.ui.window.DialogProperties(
         dismissOnBackPress = dismissOnBackPress,
         dismissOnClickOutside = dismissOnClickOutside,
-        securePolicy = if (dev.vis.ark.data.Prefs.blockScreenshots) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit,
+        securePolicy = if (dev.vis.ark.security.WindowSecurityPolicy.shouldSecureDialogs()) {
+            androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+        } else {
+            androidx.compose.ui.window.SecureFlagPolicy.Inherit
+        },
     )
+
+/** PopupProperties that enforce FLAG_SECURE on dropdown menus and popups whenever the centralized window security policy requires it. */
+fun arkPopupProperties(
+    focusable: Boolean = true,
+    dismissOnBackPress: Boolean = true,
+    dismissOnClickOutside: Boolean = true,
+) = androidx.compose.ui.window.PopupProperties(
+    focusable = focusable,
+    dismissOnBackPress = dismissOnBackPress,
+    dismissOnClickOutside = dismissOnClickOutside,
+    securePolicy = if (dev.vis.ark.security.WindowSecurityPolicy.shouldSecureDialogs()) {
+        androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+    } else {
+        androidx.compose.ui.window.SecureFlagPolicy.Inherit
+    },
+)

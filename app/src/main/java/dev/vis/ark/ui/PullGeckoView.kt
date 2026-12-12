@@ -58,6 +58,22 @@ class PullGeckoView(ctx: Context) : GeckoView(ctx) {
         cancelPinch()
     }
 
+    override fun onViewAdded(child: android.view.View?) {
+        super.onViewAdded(child)
+        dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+            child,
+            dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+        )
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+            this,
+            dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+        )
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {

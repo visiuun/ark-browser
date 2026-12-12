@@ -51,13 +51,13 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 | **Firefox engine** | GeckoView, the engine inside Firefox for Android, kept up to date |
 | **Ad blocker** | uBlock Origin built in and on from the first launch |
 | **Firefox add-ons** | Search addons.mozilla.org inside Ark and see what an add-on can do before adding it |
-| **AI, your choice** | Summaries and *Browse for me* answers with sources; free by default, or your own OpenAI, Gemini, Claude or OpenRouter key |
+| **AI, your choice** | Conversational webpage summaries with follow-ups & pinch-in gesture, plus *Browse for me* answers with sources; free by default, or your own OpenAI, Gemini, Claude or OpenRouter key |
 | **Spaces** | Up to five named, coloured groups of tabs, each with its own pins |
 | **Profiles** | Separate tabs, history, cookies and sign-ins for work, home, school… |
 | **Web apps** | Install sites as apps with their own icon and window |
 | **Reader tools** | Reading mode, Listen (read aloud), hide elements for good, translate on device |
-| **Themes** | Material You or any accent colour, adjustable interface size and corners, OLED black, dark mode for every site |
-| **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock |
+| **Themes** | Material You or any accent colour, theme-aware home gradients, adjustable interface size and corners, OLED black, dark mode for every site |
+| **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, screenshot restriction, time-range clear browsing data, forget-on-close, configurable app lock |
 | **Encrypted backup** | Everything important in one password-protected file |
 | **Widgets** | A search bar and your pinned sites on the home screen |
 
@@ -87,15 +87,16 @@ Because Ark runs on GeckoView, the things Arc can't do are just... there:
 
 ## Built-in ad blocker
 
-[uBlock Origin](https://github.com/gorhill/uBlock) ships inside the app and turns itself on the first time you launch. It blocks ads, trackers, malware domains and annoyances out of the box, works in private tabs, and keeps its filter lists up to date. Turn it off or open its dashboard from **Settings › Ad blocker**.
+[uBlock Origin](https://github.com/gorhill/uBlock) ships inside the app and turns itself on the first time you launch. It blocks ads, trackers, malware domains and annoyances out of the box, works in private tabs, and keeps its filter lists up to date. Toggle it in **Settings › Ad blocker** — when enabled, **Filters** and **Allowed sites** open directly into uBlock Origin's filter lists and trusted-sites views; when disabled, those options hide cleanly while preserving all your saved filter lists and allowed sites.
 
 ## AI summaries and Browse for me
 
-- **Summarize**: a real AI summary of any article, with a one-line TL;DR, the key points with the names, numbers and dates that matter, and topics. Prefer to keep everything local? Turn AI off and Ark picks the key sentences on your device instead.
+- **Master AI control**: **Settings › AI › AI answers & summaries** acts as a single master switch for all AI features. Turning it off hides dependent AI settings (AI provider, Browse for me, Pinch to summarize), cancels any active AI requests, and keeps your saved provider, API key and preferences intact for when you turn it back on.
+- **Summarize**: a conversational AI summary of any article — with streaming answers, Markdown rendering, follow-up questions, inline message editing, response regeneration, and a two-finger pinch-in gesture on any webpage. Prefer to keep everything local? Turn AI off and Ark picks the key sentences on your device instead.
 - **Browse for me**: type a question and tap *Browse for me* (or the **Browse** button beside a suggestion). Ark searches DuckDuckGo, reads the top pages, and writes one short answer with numbered, tappable sources. You see each page being read, and can cancel or retry.
 - **Your provider, or none**: free [Pollinations](https://pollinations.ai) by default (open source, no account, no key). Or pick OpenAI, Google Gemini, Claude (Anthropic), OpenRouter or any OpenAI-compatible server in **Settings › AI** and paste your key; it stays on your phone, encrypted with the Android Keystore.
 
-AI only runs when you tap it, and never in private tabs.
+AI only runs when enabled and tapped by you, and never in private tabs.
 
 ## Spaces and profiles
 
@@ -165,13 +166,13 @@ Ark checks GitHub releases once a day. When a new version is out you get a notif
 
 - **Forget everything when closed** (Settings › Forget & lock): like DuckDuckGo, every start is a blank slate. Close Ark and it erases your tabs, history, cookies, site data, caches and permissions, so it's private browsing all the time. Ark warns you before turning it on and lets you keep the sites you're signed in to.
 - **Fireproofing**: right after you sign in to a site, Ark asks whether to fireproof it: **Fireproof**, **Not now** or **Don't ask again**. Fireproofed sites keep their cookies and stay signed in; everything else goes. Manage them in Settings or from a site's info sheet.
-- **App lock**: open Ark with your fingerprint, face or screen lock. Ark locks when you leave it, and on Android 13+ its preview in Recents is hidden.
+- **App lock**: open Ark with your fingerprint, face or screen lock. Requires authentication to enable or disable, supports configurable monotonic auto-lock timeouts (Immediately, 1 min, 5 min, 15 min, 30 min), and includes a **Hide preview in Recents** toggle using Android 13+'s Recents screenshot API (with a `FLAG_SECURE` fallback on Android 12 and older).
 
 ## Privacy
 
 - No analytics, no telemetry, no account, no Google Play Services.
 - Once a day Ark asks GitHub whether a newer release exists (it sends only the app version). You can turn this off.
-- Enhanced Tracking Protection, HTTPS-only mode, Global Privacy Control and optional encrypted DNS (DNS over HTTPS: Cloudflare, Quad9, Mullvad, AdGuard, NextDNS or any resolver URL you enter) are all built in.
+- Enhanced Tracking Protection, HTTPS-only mode, Global Privacy Control, Screenshot restriction (`FLAG_SECURE` + `SurfaceView.setSecure` + secure dialog/popup windows blocking screenshots, screen recordings and MediaProjection screen sharing), time-range Clear Browsing Data (under **History**), custom search engines, and optional encrypted DNS (DNS over HTTPS: Cloudflare, Quad9, Mullvad, AdGuard, NextDNS or any resolver URL you enter) are all built in.
 - Private tabs keep no history, cookies or cache, and never use AI or search suggestions.
 - AI features only send a page's text when you tap Summarize or Browse for me, to the provider you chose.
 - Websites see Firefox's normal user agent with `Ark/<version>` added at the end (like Edge adds `Edg/`). Turn it off in **Settings › Advanced** if a site misbehaves.
