@@ -600,11 +600,16 @@ private const val PENDING_PHOTO = -1
 internal fun ProfileAvatar(p: dev.vis.ark.data.Profiles.Profile, size: androidx.compose.ui.unit.Dp, fileId: Int = p.id) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val cacheKey = "$fileId@${p.photo}"
-    val img by androidx.compose.runtime.produceState(if (p.photo == 0L) null else avatarCache[cacheKey], cacheKey) {
-        if (p.photo != 0L && value == null) value = withContext(Dispatchers.IO) {
-            val f = dev.vis.ark.data.Profiles.photoFile(ctx, fileId)
-            if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() else null
-        }?.also { avatarCache[cacheKey] = it }
+    // Keyed on the picture, so a changed or removed one never leaves the old image on screen.
+    val img = if (p.photo == 0L) null else {
+        val loaded = remember(cacheKey) { mutableStateOf(avatarCache[cacheKey]) }
+        LaunchedEffect(cacheKey) {
+            if (loaded.value == null) loaded.value = withContext(Dispatchers.IO) {
+                val f = dev.vis.ark.data.Profiles.photoFile(ctx, fileId)
+                if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path)?.asImageBitmap() else null
+            }?.also { avatarCache[cacheKey] = it }
+        }
+        loaded.value
     }
     img?.let {
         androidx.compose.foundation.Image(it, null, Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -688,6 +693,7 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
         val canLock = activity.canAuthenticate()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+            activity.ownSheet(false)
             if (uri == null) return@rememberLauncherForActivityResult
             loadingPhoto = true
             scope.launch {
@@ -746,7 +752,9 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                             }
                         }
                         else -> TextButton(enabled = !loadingPhoto, modifier = Modifier.padding(top = 4.dp), onClick = {
-                            pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            activity.ownSheet(true)
+                            runCatching { pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                                .onFailure { activity.ownSheet(false) }
                         }) { MIcon(Sym.Image, null); Spacer(Modifier.width(6.dp)); Text(if (photo == 0L) "Choose a picture" else "Choose another picture") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
