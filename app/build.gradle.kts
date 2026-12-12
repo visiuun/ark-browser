@@ -74,7 +74,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (hasSigning) signingConfigs.getByName("ark") else null
+            signingConfig = if (hasSigning) signingConfigs.getByName("ark") else signingConfigs.getByName("debug")
         }
         debug {
             if (hasSigning) signingConfig = signingConfigs.getByName("ark")
