@@ -10,8 +10,12 @@ import org.json.JSONObject
  * is the profile every Ark install already had. Private tabs stay private in every profile.
  */
 object Profiles {
-    /** [photo] is when its picture was last set (0 = none, the coloured initial shows instead). */
-    data class Profile(val id: Int, val name: String, val color: Int, val photo: Long = 0)
+    /**
+     * What a profile shows as its picture: a photo ([photo] is when it was last set, 0 = none), otherwise its
+     * [symbol] (one emoji or character) on its colour, otherwise the first letter of its name. A [locked]
+     * profile asks for the phone's fingerprint, face or screen lock before it opens, and again after Ark was left.
+     */
+    data class Profile(val id: Int, val name: String, val color: Int, val photo: Long = 0, val locked: Boolean = false, val symbol: String = "")
 
     const val MAX = 5
     val list = mutableStateListOf<Profile>()
@@ -21,14 +25,14 @@ object Profiles {
         if (loaded) return
         loaded = true
         val arr = runCatching { JSONArray(Prefs.getString("profiles") ?: "[]") }.getOrDefault(JSONArray())
-        for (i in 0 until arr.length()) arr.getJSONObject(i).run { list += Profile(getInt("id"), optString("name"), optInt("color"), optLong("photo")) }
+        for (i in 0 until arr.length()) arr.getJSONObject(i).run { list += Profile(getInt("id"), optString("name"), optInt("color"), optLong("photo"), optBoolean("locked"), optString("symbol")) }
         if (list.none { it.id == 0 }) list.add(0, Profile(0, "Personal", 0xFF8E3F63.toInt()))
         if (list.none { it.id == Prefs.profile }) Prefs.profile = 0
     }
 
     private fun save() {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("photo", it.photo)) }
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("photo", it.photo).put("locked", it.locked).put("symbol", it.symbol)) }
         Prefs.putString("profiles", arr.toString())
     }
 

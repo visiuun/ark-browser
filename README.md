@@ -53,11 +53,11 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 | **Firefox add-ons** | Search addons.mozilla.org inside Ark and see what an add-on can do before adding it |
 | **AI, your choice** | Summaries and *Browse for me* answers with sources; free by default, or your own OpenAI, Gemini, Claude or OpenRouter key |
 | **Spaces** | Up to five named, coloured groups of tabs, each with its own pins |
-| **Profiles** | Separate tabs, history, cookies and sign-ins for work, home, school… |
+| **Profiles** | Separate tabs, history, cookies and sign-ins for work, home, school…, each with an optional lock |
 | **Web apps** | Install sites as apps with their own icon and window |
 | **Reader tools** | Reading mode, Listen (read aloud), hide elements for good, translate on device |
 | **Themes** | Material You or any accent colour, adjustable interface size and corners, OLED black, dark mode for every site |
-| **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock |
+| **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock, profile locks |
 | **Encrypted backup** | Everything important in one password-protected file |
 | **Widgets** | A search bar and your pinned sites on the home screen |
 
@@ -100,7 +100,8 @@ AI only runs when you tap it, and never in private tabs.
 ## Spaces and profiles
 
 - **Spaces**: up to five named, coloured groups of tabs (Work, Shopping, a trip…), with an optional emoji from your phone's own keyboard. Pick one at the top of the tab switcher; new tabs and pins go into it, and **All** shows everything. Tap a tab's space badge to move it. Spaces stay on your phone and never apply to private tabs.
-- **Profiles**: up to five, from the top of **Settings**. Each has its own open tabs, history, cookies, site storage and website permissions, so being signed in to a site in one profile doesn't sign you in in another. Your settings, saved passwords, pins and spaces are shared. Deleting a profile erases its data.
+- **Profiles**: up to five, from the top of **Settings**. Each has its own open tabs, history, cookies, site storage and website permissions, so being signed in to a site in one profile doesn't sign you in in another. Your settings, saved passwords, pins and spaces are shared. Give each one a colour and a picture of your choice: the first letter of its name, an emoji or symbol from your keyboard, or a photo from your gallery. Deleting a profile erases its data.
+- **Profile lock**: edit a profile and turn on **Lock this profile** to open it with your fingerprint, face or screen lock. It locks again when you leave Ark or switch to another profile, and the lock screen lets you open a different profile instead. Deleting a locked profile, or putting it in a backup, asks for the same check.
 
 ## Installable web apps
 
@@ -166,6 +167,7 @@ Ark checks GitHub releases once a day. When a new version is out you get a notif
 - **Forget everything when closed** (Settings › Forget & lock): like DuckDuckGo, every start is a blank slate. Close Ark and it erases your tabs, history, cookies, site data, caches and permissions, so it's private browsing all the time. Ark warns you before turning it on and lets you keep the sites you're signed in to.
 - **Fireproofing**: right after you sign in to a site, Ark asks whether to fireproof it: **Fireproof**, **Not now** or **Don't ask again**. Fireproofed sites keep their cookies and stay signed in; everything else goes. Manage them in Settings or from a site's info sheet.
 - **App lock**: open Ark with your fingerprint, face or screen lock. Ark locks when you leave it, and on Android 13+ its preview in Recents is hidden.
+- **Profile lock**: the same check for a single profile, so the rest of Ark stays open for anyone you hand your phone to. While a locked profile is in use, its preview in Recents is hidden too (Android 13+). See [Spaces and profiles](#spaces-and-profiles).
 
 ## Privacy
 

@@ -550,19 +550,26 @@ private fun BackupDialog(activity: MainActivity, onDone: () -> Unit) {
         },
         confirmButton = {
             TextButton(enabled = ok && !busy, onClick = {
-                busy = true
                 val pw = password
                 val data = restoring
                 if (data == null) {
-                    Browser.saveNow(sync = true)
-                    scope.launch(Dispatchers.Default) {
-                        val r = runCatching { dev.vis.ark.data.Backup.export(activity, pw) }
-                        withContext(Dispatchers.Main) {
-                            busy = false
-                            r.onSuccess { activity.saveBackup(it); onDone() }.onFailure { error = "Couldn't make the backup: ${it.message}" }
+                    val export = {
+                        busy = true
+                        Browser.saveNow(sync = true)
+                        scope.launch(Dispatchers.Default) {
+                            val r = runCatching { dev.vis.ark.data.Backup.export(activity, pw) }
+                            withContext(Dispatchers.Main) {
+                                busy = false
+                                r.onSuccess { activity.saveBackup(it); onDone() }.onFailure { error = "Couldn't make the backup: ${it.message}" }
+                            }
                         }
                     }
+                    // A backup holds every profile's tabs and history, so locked profiles are confirmed first.
+                    if (dev.vis.ark.data.Profiles.list.any { it.locked } && activity.canAuthenticate()) {
+                        activity.authenticate("Back up locked profiles", "Confirm it's you") { ok -> if (ok) export() }
+                    } else export()
                 } else {
+                    busy = true
                     Browser.saveNow(sync = true)
                     Browser.frozen = true
                     scope.launch(Dispatchers.Default) {
@@ -588,7 +595,7 @@ private val avatarCache = HashMap<String, androidx.compose.ui.graphics.ImageBitm
 /** Where a picture just picked waits until the profile is saved. */
 private const val PENDING_PHOTO = -1
 
-/** The profile's picture if it has one, otherwise its initial on its colour. [fileId] picks another picture file (a pending one). */
+/** The profile's picture if it has one, otherwise its symbol or its initial on its colour. [fileId] picks another picture file (a pending one). */
 @Composable
 internal fun ProfileAvatar(p: dev.vis.ark.data.Profiles.Profile, size: androidx.compose.ui.unit.Dp, fileId: Int = p.id) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -604,10 +611,24 @@ internal fun ProfileAvatar(p: dev.vis.ark.data.Profiles.Profile, size: androidx.
         return
     }
     val c = androidx.compose.ui.graphics.Color(p.color)
+    val onColor = if (c.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
     Box(Modifier.size(size).clip(MaterialShapes.Cookie9Sided.toShape()).background(c), contentAlignment = Alignment.Center) {
-        Text(p.name.firstOrNull()?.uppercase() ?: "?", color = if (c.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium)
+        if (p.symbol.isBlank()) Text(p.name.firstOrNull()?.uppercase() ?: "?", color = onColor, style = MaterialTheme.typography.titleMedium)
+        // A symbol (usually an emoji) fills about half of the shape, whatever size the avatar is drawn at.
+        else Text(p.symbol, color = onColor, maxLines = 1, softWrap = false, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (size * 0.5f).toSp() })
     }
 }
+
+/** The last whole character of what was typed: one emoji (however many code points it takes) or one letter. */
+private fun lastGrapheme(text: String): String {
+    val t = text.trim()
+    val b = java.text.BreakIterator.getCharacterInstance().apply { setText(t) }
+    val end = b.last()
+    val start = b.previous()
+    return if (start == java.text.BreakIterator.DONE) "" else t.substring(start, end)
+}
+
+private val PROFILE_SYMBOLS = listOf("💼", "🏠", "🎓", "🎮", "🛒", "✈️", "🎵", "❤️", "⭐", "🌙")
 
 private val PROFILE_COLORS = listOf(0xFF8E3F63, 0xFF3F6FD8, 0xFF00897B, 0xFF43A047, 0xFFEF6C00, 0xFF8E24AA).map { it.toInt() }
 
@@ -625,20 +646,23 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Text(
-                    "Each profile has its own tabs, history, cookies and sign-ins. Settings, passwords, pins and spaces are shared.",
+                    "Each profile has its own tabs, history, cookies and sign-ins, and can have its own lock. Settings, passwords, pins and spaces are shared.",
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp),
                 )
                 P.list.forEach { p ->
                     val cur = p.id == Prefs.profile
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable {
-                            if (!cur) { Browser.switchProfile(p.id); Browser.host?.snack("Switched to ${p.name}"); onDone(); onSwitched() }
+                            if (!cur) activity.openProfile(p) { Browser.host?.snack("Switched to ${p.name}"); onDone(); onSwitched() }
                         }.padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProfileAvatar(p, 36.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(p.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (p.locked) MIcon(Sym.Lock, "Locked", Modifier.padding(start = 6.dp).size(16.dp), tint = cs.onSurfaceVariant)
+                        }
                         if (cur) MIcon(Sym.Check, "In use", tint = cs.primary)
                         IconButton({ editing = p }) { MIcon(Sym.Edit, "Edit ${p.name}", tint = cs.onSurfaceVariant) }
                     }
@@ -656,6 +680,12 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
         var photo by remember { mutableStateOf(p?.photo ?: 0L) }
         var pending by remember { mutableStateOf(false) }
         var loadingPhoto by remember { mutableStateOf(false) }
+        // What the profile shows: 0 the first letter of its name, 1 a symbol, 2 a picture.
+        var symbol by remember { mutableStateOf(p?.symbol ?: "") }
+        var kind by remember { mutableStateOf(if (photo != 0L) 2 else if (symbol.isNotBlank()) 1 else 0) }
+        // The lock as it will be saved. Turning it on or off is confirmed with the phone's own lock straight away.
+        var lock by remember { mutableStateOf(p?.locked ?: false) }
+        val canLock = activity.canAuthenticate()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -671,24 +701,54 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
             onDismissRequest = close,
             title = { Text(if (p == null) "New profile" else "Edit profile") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
-                        val shown = (p ?: dev.vis.ark.data.Profiles.Profile(PENDING_PHOTO, "", color)).copy(name = name, color = color, photo = photo)
+                        val shown = (p ?: dev.vis.ark.data.Profiles.Profile(PENDING_PHOTO, "", color))
+                            .copy(name = name, color = color, photo = if (kind == 2) photo else 0L, symbol = if (kind == 1) symbol else "")
                         Box(contentAlignment = Alignment.Center) {
                             ProfileAvatar(shown, 64.dp, fileId = if (pending) PENDING_PHOTO else shown.id)
                             if (loadingPhoto) androidx.compose.material3.LoadingIndicator(Modifier.size(40.dp))
                         }
                         Spacer(Modifier.width(14.dp))
-                        Column {
-                            TextButton(enabled = !loadingPhoto, onClick = {
-                                pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }) { MIcon(Sym.Image, null); Spacer(Modifier.width(6.dp)); Text(if (photo == 0L) "Add picture" else "Change picture") }
-                            if (photo != 0L) TextButton(enabled = !loadingPhoto, onClick = { photo = 0L; pending = false }) {
-                                MIcon(Sym.Delete, null); Spacer(Modifier.width(6.dp)); Text("Remove picture")
-                            }
+                        OutlinedTextField(name, { name = it.take(24) }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Name") }, placeholder = { Text("Work, School, Kids…") }, modifier = Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween), modifier = Modifier.fillMaxWidth()) {
+                        val kinds = listOf("Letter", "Symbol", "Picture")
+                        kinds.forEachIndexed { i, label ->
+                            ToggleButton(
+                                checked = i == kind, onCheckedChange = { kind = i },
+                                shapes = when (i) {
+                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                    kinds.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
                     }
-                    OutlinedTextField(name, { name = it.take(24) }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Name") }, placeholder = { Text("Work, School, Kids…") }, modifier = Modifier.fillMaxWidth())
+                    when (kind) {
+                        0 -> Text("Shows the first letter of the name.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                        1 -> {
+                            OutlinedTextField(
+                                symbol, { symbol = lastGrapheme(it) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+                                label = { Text("Emoji or symbol") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                supportingText = { Text("One emoji, letter or sign from your keyboard") },
+                            )
+                            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                                items(PROFILE_SYMBOLS) { s ->
+                                    Box(
+                                        Modifier.size(40.dp).clip(CircleShape).background(if (s == symbol) cs.secondaryContainer else cs.surfaceContainerHighest)
+                                            .selectable(s == symbol, role = androidx.compose.ui.semantics.Role.RadioButton) { symbol = s },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text(s, fontSize = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)) }
+                                }
+                            }
+                        }
+                        else -> TextButton(enabled = !loadingPhoto, modifier = Modifier.padding(top = 4.dp), onClick = {
+                            pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) { MIcon(Sym.Image, null); Spacer(Modifier.width(6.dp)); Text(if (photo == 0L) "Choose a picture" else "Choose another picture") }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp)) {
                         PROFILE_COLORS.forEach { c ->
                             Box(
@@ -696,6 +756,24 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                                 contentAlignment = Alignment.Center,
                             ) { if (c == color) MIcon(Sym.Check, "Selected", Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White) }
                         }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp))
+                            .toggleable(lock, enabled = canLock || lock, role = androidx.compose.ui.semantics.Role.Switch) { on ->
+                                if (!canLock) lock = false
+                                else activity.authenticate(if (on) "Lock this profile" else "Remove this profile's lock", "Confirm it's you") { ok -> if (ok) lock = on }
+                            }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Lock this profile", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (canLock || lock) "Fingerprint, face or your screen lock to open it. It locks again when you leave Ark or switch profile."
+                                else "Set up a screen lock or fingerprint in Android settings first.",
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                            )
+                        }
+                        Switch(lock, null, enabled = canLock || lock)
                     }
                 }
             },
@@ -705,12 +783,16 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                     if (saved != null) {
                         val pendingFile = P.photoFile(activity, PENDING_PHOTO)
                         val stamp = when {
+                            // Letter or symbol chosen, or no picture picked: any picture it had goes.
+                            kind != 2 || photo == 0L -> { P.removePhoto(activity, saved.id); 0L }
                             pending && pendingFile.renameTo(P.photoFile(activity, saved.id).also { it.delete() }) -> photo
                             pending -> 0L
-                            photo == 0L -> { P.removePhoto(activity, saved.id); 0L }
                             else -> photo
                         }
-                        P.update(saved.copy(photo = stamp))
+                        if (pending) P.removePhoto(activity, PENDING_PHOTO)
+                        P.update(saved.copy(photo = stamp, symbol = if (kind == 1) symbol else "", locked = lock))
+                        // The profile in use may have just gained or lost its lock: Recents follows.
+                        activity.applyRecentsPrivacy()
                     }
                     pending = false
                     adding = false; editing = null
@@ -727,7 +809,13 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${p.name}?") },
             text = { Text("Its tabs, history, cookies and sign-ins are erased. This can't be undone.") },
-            confirmButton = { TextButton({ P.delete(activity, p.id); deleting = null }) { Text("Delete", color = cs.error) } },
+            confirmButton = {
+                TextButton({
+                    val delete = { P.delete(activity, p.id); deleting = null }
+                    // A locked profile can't be erased by whoever happens to hold the phone.
+                    if (p.locked && activity.canAuthenticate()) activity.authenticate("Delete ${p.name}", "Confirm it's you") { ok -> if (ok) delete() } else delete()
+                }) { Text("Delete", color = cs.error) }
+            },
             dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
         )
     }

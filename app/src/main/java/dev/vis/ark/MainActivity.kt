@@ -31,6 +31,7 @@ import dev.vis.ark.browser.Host
 import dev.vis.ark.browser.Notifier
 import dev.vis.ark.data.HistoryStore
 import dev.vis.ark.data.Prefs
+import dev.vis.ark.data.Profiles
 import dev.vis.ark.ui.ArkRoot
 import dev.vis.ark.ui.ArkTheme
 import dev.vis.ark.ui.Snack
@@ -45,7 +46,7 @@ class MainActivity : ComponentActivity(), Host {
         var inPip by mutableStateOf(false)
         /** Set when the "update available" notification is tapped: Root opens Settings. */
         var pendingUpdate by mutableStateOf(false)
-        /** App lock: true while Ark is covered and waiting for a fingerprint, face or screen-lock check. */
+        /** App lock or a locked profile: true while Ark is covered and waiting for a fingerprint, face or screen-lock check. */
         var locked by mutableStateOf(false)
         /** Bumped each time another app hands Ark a link or text to open: Root clears any sheet covering the new tab. */
         var openedFromIntent by mutableStateOf(0)
@@ -196,7 +197,7 @@ class MainActivity : ComponentActivity(), Host {
         Browser.init(this)
         Engine.ensureAdBlocker(this)
         if (Prefs.darkenSites) window.decorView.postDelayed({ Engine.applyDarkReader() }, 1_500)
-        if (Prefs.appLock) locked = true
+        if (wantsLock()) locked = true
         applyRecentsPrivacy()
         // Fire mode: a fresh start (not a re-creation of a running Ark) erases everything that isn't fireproofed.
         if (Prefs.forget && savedInstanceState == null) Fire.burn()
@@ -215,7 +216,11 @@ class MainActivity : ComponentActivity(), Host {
                     enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)),
                     exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(450)),
                 ) { dev.vis.ark.ui.BurnScreen() }
-                if (locked) dev.vis.ark.ui.LockScreen(onUnlock = { unlock() }, onLeave = { moveTaskToBack(true) })
+                if (locked) dev.vis.ark.ui.LockScreen(
+                    // Only the profile is locked (not all of Ark): say which, and offer the others.
+                    profile = Profiles.current.takeIf { !Prefs.appLock && it.locked },
+                    onUnlock = { unlock() }, onLeave = { moveTaskToBack(true) }, onOther = { openProfile(it) },
+                )
             }
         }
     }
@@ -242,12 +247,29 @@ class MainActivity : ComponentActivity(), Host {
             Browser.onBackground(keepActive = ownSheetOpen || authInFlight || inPip)
             dev.vis.ark.data.SessionStore.flush()
         }
-        if (Prefs.appLock && !authInFlight && !ownSheetOpen && !isChangingConfigurations) locked = true
+        if (wantsLock() && !authInFlight && !ownSheetOpen && !isChangingConfigurations) locked = true
     }
 
-    /** With the app lock on, Android 13+ shows a blank card for Ark in Recents. */
+    /** Leaving Ark covers it: the app lock is on, or the profile in use has its own lock. */
+    private fun wantsLock() = Prefs.appLock || Profiles.current.locked
+
+    /** With the app lock on, or in a locked profile, Android 13+ shows a blank card for Ark in Recents. */
     fun applyRecentsPrivacy() {
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!Prefs.appLock)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!wantsLock())
+    }
+
+    /**
+     * Switches to another profile; a locked one asks for a fingerprint, face or screen lock first (unless the
+     * phone no longer has a screen lock to check against). [done] runs once the profile is open.
+     */
+    fun openProfile(p: Profiles.Profile, done: () -> Unit = {}) {
+        val go = {
+            Browser.switchProfile(p.id)
+            locked = false
+            applyRecentsPrivacy()
+            done()
+        }
+        if (!p.locked || !canAuthenticate()) go() else authenticate("Unlock ${p.name}") { ok -> if (ok) go() }
     }
 
     fun canAuthenticate(): Boolean = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
@@ -285,10 +307,11 @@ class MainActivity : ComponentActivity(), Host {
     }
 
     private fun unlock() {
-        if (!Prefs.appLock) { locked = false; return }
+        if (!wantsLock()) { locked = false; return }
         // The phone's screen lock was removed, so there's nothing to check against: let the user in.
-        if (!canAuthenticate()) { locked = false; snack("App lock is paused: your phone has no screen lock"); return }
-        authenticate("Unlock Ark") { ok -> if (ok) locked = false }
+        if (!canAuthenticate()) { locked = false; snack("${if (Prefs.appLock) "App lock" else "Profile lock"} is paused: your phone has no screen lock"); return }
+        // One check opens both: the app lock and the lock of the profile in use.
+        authenticate(if (Prefs.appLock) "Unlock Ark" else "Unlock ${Profiles.current.name}") { ok -> if (ok) locked = false }
     }
 
     override fun onNewIntent(intent: Intent) {

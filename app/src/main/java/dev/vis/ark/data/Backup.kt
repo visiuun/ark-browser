@@ -53,7 +53,7 @@ object Backup {
             runCatching { JSONObject(String(tabsFile(ctx, p.id).readFully())).getJSONArray("tabs") }.getOrNull()?.let { a ->
                 for (i in 0 until a.length()) a.getJSONObject(i).let { t -> tabs.put(JSONObject().put("url", t.optString("url")).put("title", t.optString("title")).put("space", t.optInt("space"))) }
             }
-            profiles.put(JSONObject().put("id", p.id).put("name", p.name).put("color", p.color).put("tabs", tabs).put("history", HistoryStore.dump(ctx, p.id)))
+            profiles.put(JSONObject().put("id", p.id).put("name", p.name).put("color", p.color).put("symbol", p.symbol).put("locked", p.locked).put("tabs", tabs).put("history", HistoryStore.dump(ctx, p.id)))
         }
         val o = JSONObject()
             .put("ark", dev.vis.ark.BuildConfig.VERSION_NAME)
@@ -103,7 +103,11 @@ object Backup {
             val name = p.optString("name").ifBlank { if (p.optInt("id") == 0) "Personal" else "Restored" }
             val id = Profiles.list.firstOrNull { it.name.equals(name, true) }?.id
                 ?: (if (p.optInt("id") == 0) 0 else null)
-                ?: onMain { Profiles.add(name, p.optInt("color", 0xFF3F6FD8.toInt()))?.id } ?: 0
+                // A profile the backup brings along keeps its symbol and its lock.
+                ?: onMain {
+                    Profiles.add(name, p.optInt("color", 0xFF3F6FD8.toInt()))
+                        ?.also { Profiles.update(it.copy(symbol = p.optString("symbol"), locked = p.optBoolean("locked"))) }?.id
+                } ?: 0
             p.optJSONArray("history")?.let { HistoryStore.merge(ctx, id, it) }
             val tabs = p.optJSONArray("tabs") ?: continue
             if (tabs.length() == 0) continue
