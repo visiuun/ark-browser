@@ -361,4 +361,73 @@ class AppSecurityAndSettingsTest {
         assertFalse(unprotected.requireFlagSecure)
         assertFalse(unprotected.disableRecentsScreenshot)
     }
+
+    // ------------------------------------------------------------------ Screen Capture & Recording Notices
+
+    @Test
+    fun captureNoticesNeverAppearWhenProtectionIsDisabled() {
+        var now = 10_000L
+        val sm = dev.vis.ark.security.ScreenCaptureNoticeStateMachine(clock = { now })
+
+        assertEquals(null, sm.onScreenshotDetected(protectionEnabled = false))
+        assertEquals(null, sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = false))
+        assertEquals(null, sm.activeNotice)
+        assertTrue(sm.isRecordingOrSharingVisible)
+    }
+
+    @Test
+    fun screenshotNoticeAppliesCooldownAndAvoidsDuplicateSpam() {
+        var now = 20_000L
+        val sm = dev.vis.ark.security.ScreenCaptureNoticeStateMachine(clock = { now }, screenshotCooldownMs = 3_000L)
+
+        val first = sm.onScreenshotDetected(protectionEnabled = true)
+        assertEquals(dev.vis.ark.security.CaptureRestrictionEvent.SCREENSHOT_ATTEMPT, first?.event)
+
+        // Rapid duplicate callback within cooldown is suppressed.
+        now += 1_000L
+        assertEquals(null, sm.onScreenshotDetected(protectionEnabled = true))
+
+        // After cooldown elapses, a genuine new attempt notifies again.
+        now += 2_500L
+        val second = sm.onScreenshotDetected(protectionEnabled = true)
+        assertEquals(dev.vis.ark.security.CaptureRestrictionEvent.SCREENSHOT_ATTEMPT, second?.event)
+        assertTrue(second!!.id > first!!.id)
+    }
+
+    @Test
+    fun recordingAndSharingNoticeFiresOncePerActiveSessionAndResetsAfterStop() {
+        val sm = dev.vis.ark.security.ScreenCaptureNoticeStateMachine(clock = { 50_000L })
+
+        // Session starts (or was already active before Ark opened): fires once.
+        val first = sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = true)
+        assertEquals(dev.vis.ark.security.CaptureRestrictionEvent.SCREEN_CAPTURE_OR_SHARING_ACTIVE, first?.event)
+
+        // Repeated visible callbacks (e.g. tab switches / activity transitions) do NOT duplicate the banner.
+        assertEquals(null, sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = true))
+
+        // Manual/auto dismiss clears the banner without re-triggering during the same active session.
+        sm.dismiss(first!!.id)
+        assertEquals(null, sm.activeNotice)
+        assertEquals(null, sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = true))
+
+        // Recording stops -> state resets -> a brand new recording/sharing session notifies again.
+        sm.onScreenRecordingVisibilityChanged(visible = false, protectionEnabled = true)
+        assertFalse(sm.isRecordingOrSharingVisible)
+        val next = sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = true)
+        assertEquals(dev.vis.ark.security.CaptureRestrictionEvent.SCREEN_CAPTURE_OR_SHARING_ACTIVE, next?.event)
+    }
+
+    @Test
+    fun disablingProtectionClearsActiveRestrictionNoticeImmediately() {
+        val sm = dev.vis.ark.security.ScreenCaptureNoticeStateMachine(clock = { 10_000L })
+        sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = true)
+        assertTrue(sm.activeNotice != null)
+
+        sm.onProtectionChanged(protectionEnabled = false)
+        assertEquals(null, sm.activeNotice)
+
+        // Turning protection back on while recording is still active notifies again.
+        val resumed = sm.onScreenRecordingVisibilityChanged(visible = true, protectionEnabled = true)
+        assertEquals(dev.vis.ark.security.CaptureRestrictionEvent.SCREEN_CAPTURE_OR_SHARING_ACTIVE, resumed?.event)
+    }
 }

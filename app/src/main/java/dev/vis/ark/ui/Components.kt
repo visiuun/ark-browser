@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -62,12 +63,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.sp
@@ -364,3 +367,83 @@ fun arkPopupProperties(
         androidx.compose.ui.window.SecureFlagPolicy.Inherit
     },
 )
+
+/**
+ * Lightweight, non-intrusive floating security notice shown only when Android's official capture
+ * or recording/sharing visibility callbacks report an active capture event while protection is on.
+ * Adapts automatically to Ark's light, dark, OLED true-black, and accent themes.
+ */
+@Composable
+fun CaptureRestrictionBanner(modifier: Modifier = Modifier) {
+    val notice = dev.vis.ark.security.ScreenCaptureNoticeController.activeNotice
+    var lastNotice by remember { mutableStateOf<dev.vis.ark.security.ActiveCaptureNotice?>(null) }
+    if (notice != null) lastNotice = notice
+
+    androidx.compose.runtime.LaunchedEffect(notice?.id) {
+        if (notice != null) {
+            kotlinx.coroutines.delay(dev.vis.ark.security.ScreenCaptureNoticeStateMachine.AUTO_DISMISS_DURATION_MS)
+            dev.vis.ark.security.ScreenCaptureNoticeController.dismiss(notice.id)
+        }
+    }
+
+    val motion = MaterialTheme.motionScheme
+    val cs = MaterialTheme.colorScheme
+    val shown = lastNotice
+    val message = when (shown?.event) {
+        dev.vis.ark.security.CaptureRestrictionEvent.SCREENSHOT_ATTEMPT ->
+            androidx.compose.ui.res.stringResource(dev.vis.ark.R.string.capture_restricted_screenshot)
+        dev.vis.ark.security.CaptureRestrictionEvent.SCREEN_RECORDING_ACTIVE ->
+            androidx.compose.ui.res.stringResource(dev.vis.ark.R.string.capture_restricted_recording)
+        dev.vis.ark.security.CaptureRestrictionEvent.SCREEN_SHARING_ACTIVE ->
+            androidx.compose.ui.res.stringResource(dev.vis.ark.R.string.capture_restricted_sharing)
+        dev.vis.ark.security.CaptureRestrictionEvent.SCREEN_CAPTURE_OR_SHARING_ACTIVE, null ->
+            androidx.compose.ui.res.stringResource(dev.vis.ark.R.string.capture_restricted_generic)
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        AnimatedVisibility(
+            visible = notice != null,
+            enter = androidx.compose.animation.slideInVertically(motion.defaultSpatialSpec()) { -it } +
+                fadeIn(motion.defaultEffectsSpec()),
+            exit = androidx.compose.animation.slideOutVertically(motion.fastSpatialSpec()) { -it } +
+                fadeOut(motion.fastEffectsSpec()),
+        ) {
+            Surface(
+                onClick = { dev.vis.ark.security.ScreenCaptureNoticeController.dismiss(notice?.id) },
+                shape = RoundedCornerShape(rd(24.dp)),
+                color = cs.inverseSurface,
+                contentColor = cs.inverseOnSurface,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+                    .testTag("capture_restriction_banner"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    MIcon(
+                        name = Sym.Shield,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = cs.inversePrimary,
+                    )
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.inverseOnSurface,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                }
+            }
+        }
+    }
+}

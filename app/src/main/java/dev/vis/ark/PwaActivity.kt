@@ -160,86 +160,89 @@ class PwaActivity : ComponentActivity(), Host {
 
         setContent {
             ArkTheme {
-                val isLocked = dev.vis.ark.security.AppLockController.locked
-                if (isLocked) {
-                    dev.vis.ark.ui.LockScreen(
-                        onUnlock = { unlock() },
-                        onLeave = { moveTaskToBack(true) },
-                        title = "${a.name} is locked",
-                        cancelled = authCancelled,
-                    )
-                } else {
-                    val theme = a.theme?.let { Color(it) } ?: androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
-                    val onTheme = if (theme.luminance() > 0.5f) Color.Black else Color.White
-                    var splash by remember { mutableStateOf(true) }
-                    LaunchedEffect(t.progress, t.loading) { if (t.progress >= 70 || (!t.loading && t.progress >= 100)) splash = false }
-                    LaunchedEffect(Unit) { kotlinx.coroutines.delay(5_000); splash = false }
-                    val ctl = WindowCompat.getInsetsController(window, window.decorView)
-                    ctl.isAppearanceLightStatusBars = theme.luminance() > 0.5f
+                Box(Modifier.fillMaxSize()) {
+                    val isLocked = dev.vis.ark.security.AppLockController.locked
+                    if (isLocked) {
+                        dev.vis.ark.ui.LockScreen(
+                            onUnlock = { unlock() },
+                            onLeave = { moveTaskToBack(true) },
+                            title = "${a.name} is locked",
+                            cancelled = authCancelled,
+                        )
+                    } else {
+                        val theme = a.theme?.let { Color(it) } ?: androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+                        val onTheme = if (theme.luminance() > 0.5f) Color.Black else Color.White
+                        var splash by remember { mutableStateOf(true) }
+                        LaunchedEffect(t.progress, t.loading) { if (t.progress >= 70 || (!t.loading && t.progress >= 100)) splash = false }
+                        LaunchedEffect(Unit) { kotlinx.coroutines.delay(5_000); splash = false }
+                        val ctl = WindowCompat.getInsetsController(window, window.decorView)
+                        ctl.isAppearanceLightStatusBars = theme.luminance() > 0.5f
 
-                    BackHandler {
-                        when {
-                            Browser.prompts.isNotEmpty() -> Browser.prompts.firstOrNull()?.let { Browser.pop(it) }
-                            t.canBack -> t.session?.goBack()
-                            else -> finish()
-                        }
-                    }
-                    Box(Modifier.fillMaxSize().background(theme)) {
-                        Column(Modifier.fillMaxSize().imePadding()) {
-                            if (!t.fullscreen) {
-                                Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
-                                Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    // A page outside the app (a sign-in, say) shows which site it is.
-                                    val away = !t.url.startsWith(a.scope) && t.url.startsWith("http")
-                                    Text(if (away) t.host else t.displayTitle, color = onTheme, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
-                                    IconButton(onClick = { Browser.newTab(t.url); openArk() }) { MIcon(Sym.OpenInBrowser, "Open in Ark", tint = onTheme) }
-                                }
-                                if (t.loading && !splash) LinearProgressIndicator(progress = { t.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp), color = onTheme, trackColor = theme)
+                        BackHandler {
+                            when {
+                                Browser.prompts.isNotEmpty() -> Browser.prompts.firstOrNull()?.let { Browser.pop(it) }
+                                t.canBack -> t.session?.goBack()
+                                else -> finish()
                             }
-                            AndroidView(
-                                factory = { ctx ->
-                                    object : GeckoView(ctx) {
-                                        override fun onViewAdded(child: android.view.View?) {
-                                            super.onViewAdded(child)
+                        }
+                        Box(Modifier.fillMaxSize().background(theme)) {
+                            Column(Modifier.fillMaxSize().imePadding()) {
+                                if (!t.fullscreen) {
+                                    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
+                                    Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        // A page outside the app (a sign-in, say) shows which site it is.
+                                        val away = !t.url.startsWith(a.scope) && t.url.startsWith("http")
+                                        Text(if (away) t.host else t.displayTitle, color = onTheme, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+                                        IconButton(onClick = { Browser.newTab(t.url); openArk() }) { MIcon(Sym.OpenInBrowser, "Open in Ark", tint = onTheme) }
+                                    }
+                                    if (t.loading && !splash) LinearProgressIndicator(progress = { t.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp), color = onTheme, trackColor = theme)
+                                }
+                                AndroidView(
+                                    factory = { ctx ->
+                                        object : GeckoView(ctx) {
+                                            override fun onViewAdded(child: android.view.View?) {
+                                                super.onViewAdded(child)
+                                                dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
+                                                    child,
+                                                    dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
+                                                )
+                                            }
+                                        }.also { v ->
+                                            view = v
                                             dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
-                                                child,
+                                                v,
                                                 dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
                                             )
+                                            t.session?.let { v.setSession(it) }
                                         }
-                                    }.also { v ->
-                                        view = v
+                                    },
+                                    update = { v ->
+                                        @Suppress("UNUSED_EXPRESSION") Prefs.blockScreenshots
+                                        @Suppress("UNUSED_EXPRESSION") Prefs.hideRecentsPreview
+                                        @Suppress("UNUSED_EXPRESSION") dev.vis.ark.security.AppLockController.locked
                                         dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
                                             v,
                                             dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
                                         )
-                                        t.session?.let { v.setSession(it) }
-                                    }
-                                },
-                                update = { v ->
-                                    @Suppress("UNUSED_EXPRESSION") Prefs.blockScreenshots
-                                    @Suppress("UNUSED_EXPRESSION") Prefs.hideRecentsPreview
-                                    @Suppress("UNUSED_EXPRESSION") dev.vis.ark.security.AppLockController.locked
-                                    dev.vis.ark.security.WindowSecurityPolicy.applySecureToSurfaceViews(
-                                        v,
-                                        dev.vis.ark.security.WindowSecurityPolicy.shouldSecureSurfaces(),
-                                    )
-                                },
-                                modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
-                            )
-                        }
-                        // Splash: the app's icon on its own background, until the first page is mostly there.
-                        AnimatedVisibility(splash, exit = fadeOut()) {
-                            Box(Modifier.fillMaxSize().background(a.background?.let { Color(it) } ?: theme), contentAlignment = Alignment.Center) {
-                                if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)))
-                                else Text(a.name, color = onTheme, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+                                    },
+                                    modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+                                )
                             }
+                            // Splash: the app's icon on its own background, until the first page is mostly there.
+                            AnimatedVisibility(splash, exit = fadeOut()) {
+                                Box(Modifier.fillMaxSize().background(a.background?.let { Color(it) } ?: theme), contentAlignment = Alignment.Center) {
+                                    if (bmp != null) Image(bmp.asImageBitmap(), null, Modifier.size(112.dp).clip(RoundedCornerShape(28.dp)))
+                                    else Text(a.name, color = onTheme, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+                                }
+                            }
+                            val ctxReq = Browser.prompts.firstOrNull() as? Req.Context
+                            ArcSheet(ctxReq != null, onDismiss = { ctxReq?.let { Browser.pop(it) } }) {
+                                ctxReq?.let { r -> ContextMenuContent(r.tab, r.el, onDone = { Browser.pop(r) }) }
+                            }
+                            PromptHost()
                         }
-                        val ctxReq = Browser.prompts.firstOrNull() as? Req.Context
-                        ArcSheet(ctxReq != null, onDismiss = { ctxReq?.let { Browser.pop(it) } }) {
-                            ctxReq?.let { r -> ContextMenuContent(r.tab, r.el, onDone = { Browser.pop(r) }) }
-                        }
-                        PromptHost()
                     }
+                    dev.vis.ark.ui.CaptureRestrictionBanner(Modifier.align(Alignment.TopCenter))
                 }
             }
         }

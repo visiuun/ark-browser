@@ -61,6 +61,7 @@ data class WindowSecurityDecision(
  */
 object WindowSecurityPolicy {
     private val trackedActivities = mutableListOf<WeakReference<Activity>>()
+    private val surfaceSecureStates = java.util.WeakHashMap<SurfaceView, Boolean>()
     @Volatile
     private var lifecycleGuardInstalled = false
 
@@ -101,8 +102,9 @@ object WindowSecurityPolicy {
 
     /**
      * Registers a process-wide [Application.ActivityLifecycleCallbacks] guard so every Activity
-     * (MainActivity, PwaActivity, PwaShareActivity, etc.) receives FLAG_SECURE before its first frame
-     * and stays protected across lifecycle transitions.
+     * (MainActivity, PwaActivity, PwaShareActivity, etc.) receives FLAG_SECURE and Android 15+
+     * sensitive-content protection before its first frame, and attaches/detaches Android 14+/15+
+     * capture detection callbacks cleanly across lifecycle transitions.
      */
     fun installGlobalActivityGuard(app: Application) {
         if (lifecycleGuardInstalled) return
@@ -119,7 +121,10 @@ object WindowSecurityPolicy {
             }
 
             override fun onActivityStarted(activity: Activity) {
-                runCatching { applyTo(activity) }
+                val decision = runCatching { applyTo(activity) }.getOrNull()
+                if (decision != null) {
+                    ScreenCaptureCallbackRegistry.onActivityStarted(activity, decision.requireFlagSecure)
+                }
             }
 
             override fun onActivityResumed(activity: Activity) {
@@ -127,10 +132,15 @@ object WindowSecurityPolicy {
             }
 
             override fun onActivityPaused(activity: Activity) {}
-            override fun onActivityStopped(activity: Activity) {}
+
+            override fun onActivityStopped(activity: Activity) {
+                ScreenCaptureCallbackRegistry.onActivityStopped(activity)
+            }
+
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
             override fun onActivityDestroyed(activity: Activity) {
+                ScreenCaptureCallbackRegistry.onActivityDestroyed(activity)
                 untrackActivity(activity)
             }
         })
@@ -154,6 +164,8 @@ object WindowSecurityPolicy {
         isLocked: Boolean = AppLockController.locked,
         isPrivateTabActive: Boolean = false,
     ) {
+        val decision = currentDecision(isLocked = isLocked, isPrivateTabActive = isPrivateTabActive)
+        ScreenCaptureNoticeController.onProtectionChanged(decision.requireFlagSecure)
         val live = synchronized(trackedActivities) {
             trackedActivities.removeAll { it.get() == null }
             trackedActivities.mapNotNull { it.get() }
@@ -176,12 +188,16 @@ object WindowSecurityPolicy {
         val window = activity.window
         if (window != null) {
             if (decision.requireFlagSecure) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                window.setFlags(
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                )
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
             val decor = window.peekDecorView()
             if (decor != null) {
+                applyContentSensitivity(decor, decision.requireFlagSecure)
                 applySecureToSurfaceViews(decor, decision.requireFlagSecure)
                 if (decor.isAttachedToWindow) {
                     runCatching { activity.windowManager.updateViewLayout(decor, window.attributes) }
@@ -191,18 +207,57 @@ object WindowSecurityPolicy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { activity.setRecentsScreenshotEnabled(!decision.disableRecentsScreenshot) }
         }
+        ScreenCaptureCallbackRegistry.sync(activity, decision.requireFlagSecure)
+        if (!decision.requireFlagSecure) {
+            ScreenCaptureNoticeController.onProtectionChanged(false)
+        }
         return decision
+    }
+
+    /**
+     * Marks a view (such as the Activity decorView or GeckoView) with Android 15+'s official
+     * [View.CONTENT_SENSITIVITY_SENSITIVE] flag so the OS screen-sharing / MediaProjection
+     * sensitive-content protection pipeline reinforces FLAG_SECURE.
+     */
+    fun applyContentSensitivity(view: View?, sensitive: Boolean) {
+        if (view == null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            runCatching {
+                val target = if (sensitive) View.CONTENT_SENSITIVITY_SENSITIVE else View.CONTENT_SENSITIVITY_AUTO
+                if (view.contentSensitivity != target) {
+                    view.contentSensitivity = target
+                }
+            }
+        }
     }
 
     /**
      * Marks all [SurfaceView] descendants (including GeckoView's compositor and fullscreen video layers)
      * as secure so SurfaceFlinger blocks screenshots, screen recordings, and MediaProjection capture
      * on hardware-accelerated web content layers as well as the host window.
+     *
+     * When the secure flag changes on a visible, already-attached [SurfaceView] (e.g. toggling the
+     * setting in split-screen), cycles visibility once so Android recreates the underlying Surface
+     * immediately without restarting the app or reloading the page.
      */
     fun applySecureToSurfaceViews(root: View?, secure: Boolean) {
         if (root == null) return
+        applyContentSensitivity(root, secure)
         if (root is SurfaceView) {
+            val prev = synchronized(surfaceSecureStates) {
+                val old = surfaceSecureStates[root]
+                surfaceSecureStates[root] = secure
+                old
+            }
             runCatching { root.setSecure(secure) }
+            if (prev != null && prev != secure && root.isAttachedToWindow && root.visibility == View.VISIBLE) {
+                runCatching {
+                    root.visibility = View.INVISIBLE
+                    root.post {
+                        if (root.isAttachedToWindow) root.visibility = View.VISIBLE
+                    }
+                }
+            }
         }
         if (root is ViewGroup) {
             for (i in 0 until root.childCount) {

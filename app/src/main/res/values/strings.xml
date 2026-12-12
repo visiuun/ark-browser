@@ -12,6 +12,11 @@
     <string name="settings_hide_recents_subtitle_legacy">Hide browser content from Android\'s recent apps screen. On Android 12 and older, this also blocks screenshots while enabled.</string>
     <string name="settings_screenshot_restriction_title">Screenshot restriction</string>
     <string name="settings_screenshot_restriction_subtitle">Prevent screenshots, screen recordings, and screen sharing from capturing browser content</string>
+    <string name="capture_restricted_screenshot">Taking screenshots is not allowed in Ark Browser.</string>
+    <string name="capture_restricted_recording">Screen recording is not allowed in Ark Browser.</string>
+    <string name="capture_restricted_sharing">Screen sharing is not allowed in Ark Browser.</string>
+    <string name="capture_restricted_generic">Screen capture and sharing are restricted in Ark Browser.</string>
+    <string name="capture_restricted_dismiss">Dismiss security notice</string>
     <string name="auth_enable_app_lock_title">Turn on app lock</string>
     <string name="auth_disable_app_lock_title">Turn off app lock</string>
     <string name="auth_confirm_identity">Confirm it\'s you</string>

@@ -172,7 +172,7 @@ Ark checks GitHub releases once a day. When a new version is out you get a notif
 
 - No analytics, no telemetry, no account, no Google Play Services.
 - Once a day Ark asks GitHub whether a newer release exists (it sends only the app version). You can turn this off.
-- Enhanced Tracking Protection, HTTPS-only mode, Global Privacy Control, Screenshot restriction (`FLAG_SECURE` + `SurfaceView.setSecure` + secure dialog/popup windows blocking screenshots, screen recordings and MediaProjection screen sharing), time-range Clear Browsing Data (under **History**), custom search engines, and optional encrypted DNS (DNS over HTTPS: Cloudflare, Quad9, Mullvad, AdGuard, NextDNS or any resolver URL you enter) are all built in.
+- Enhanced Tracking Protection, HTTPS-only mode, Global Privacy Control, Screenshot restriction (`FLAG_SECURE` + `SurfaceView.setSecure` + Android 15 `CONTENT_SENSITIVITY_SENSITIVE` + secure dialog/popup windows + Android 14/15 capture & recording visibility restriction notices), time-range Clear Browsing Data (under **History**), custom search engines, and optional encrypted DNS (DNS over HTTPS: Cloudflare, Quad9, Mullvad, AdGuard, NextDNS or any resolver URL you enter) are all built in.
 - Private tabs keep no history, cookies or cache, and never use AI or search suggestions.
 - AI features only send a page's text when you tap Summarize or Browse for me, to the provider you chose.
 - Websites see Firefox's normal user agent with `Ark/<version>` added at the end (like Edge adds `Edg/`). Turn it off in **Settings › Advanced** if a site misbehaves.

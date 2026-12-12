@@ -15,6 +15,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -237,19 +238,24 @@ class MainActivity : ComponentActivity(), Host {
         if (Perf.on) window.decorView.post { Perf.mark("firstFrame") }
         setContent {
             ArkTheme {
-                val isLocked = dev.vis.ark.security.AppLockController.locked
-                // Locked: nothing of the browser is composed at all, so no page, sheet or dialog can show through.
-                if (!isLocked) ArkRoot(this)
-                androidx.compose.animation.AnimatedVisibility(
-                    Fire.burning,
-                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)),
-                    exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(450)),
-                ) { dev.vis.ark.ui.BurnScreen() }
-                if (isLocked) dev.vis.ark.ui.LockScreen(
-                    onUnlock = { unlock() },
-                    onLeave = { moveTaskToBack(true) },
-                    cancelled = authCancelled,
-                )
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    val isLocked = dev.vis.ark.security.AppLockController.locked
+                    // Locked: nothing of the browser is composed at all, so no page, sheet or dialog can show through.
+                    if (!isLocked) ArkRoot(this@MainActivity)
+                    androidx.compose.animation.AnimatedVisibility(
+                        Fire.burning,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(450)),
+                    ) { dev.vis.ark.ui.BurnScreen() }
+                    if (isLocked) dev.vis.ark.ui.LockScreen(
+                        onUnlock = { unlock() },
+                        onLeave = { moveTaskToBack(true) },
+                        cancelled = authCancelled,
+                    )
+                    dev.vis.ark.ui.CaptureRestrictionBanner(
+                        modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter),
+                    )
+                }
             }
         }
     }
