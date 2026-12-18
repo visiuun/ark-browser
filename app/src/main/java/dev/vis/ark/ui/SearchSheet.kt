@@ -141,9 +141,9 @@ fun SearchSheetContent(
     Surface(shape = CircleShape, color = if (private) cs.tertiaryContainer else cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().height(76.dp)) {
         Row(Modifier.padding(start = 28.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                if (value.text.isEmpty()) Text(
+                if (value.text.isEmpty()) FitText(
                     if (private) "Search privately…".t else "Search…".t,
-                    style = MaterialTheme.typography.headlineSmall, color = cs.onSurfaceVariant,
+                    style = MaterialTheme.typography.headlineSmall.copy(color = cs.onSurfaceVariant),
                 )
                 BasicTextField(
                     value = value,
@@ -200,7 +200,7 @@ fun SearchSheetContent(
                 ) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Favicon(Net.faviconFor(host), host, 28.dp, container = cs.surfaceContainerLow)
-                        Text(pin.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FitText(pin.title, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

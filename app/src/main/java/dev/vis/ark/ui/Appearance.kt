@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,7 +31,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -296,14 +297,10 @@ private fun LookChoice(
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                        modifier = Modifier.weight(segmentWeight(o)).semantics { role = Role.RadioButton },
                     ) {
                         // Wide fonts (Chunky) and long words shrink to fit instead of being cut off.
-                        val style = MaterialTheme.typography.labelLarge
-                        Text(
-                            o, maxLines = 1, softWrap = false, style = style,
-                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
-                        )
+                        FitText(o, style = MaterialTheme.typography.labelLarge, min = 7.sp)
                     }
                 }
             }
@@ -389,19 +386,23 @@ private fun PresetRow(source: Int, index: Int, count: Int, onPick: (Int) -> Unit
             Spacer(Modifier.height(12.dp))
             Presets.chunked(6).forEachIndexed { row, colours ->
                 if (row > 0) Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                // Six to a row whatever the interface size: each shape takes a sixth of the width, so they never touch.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     colours.forEachIndexed { i, argb ->
                         val c = Color(argb)
                         val selected = source == 2 && (Prefs.customSeed and 0xFFFFFF) == (argb and 0xFFFFFF)
                         val s by animateFloatAsState(if (selected) 1.12f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "preset")
                         val name = "Colour".t + " #%06X".format(argb and 0xFFFFFF)
-                        Box(
-                            Modifier.size(44.dp).scale(s).clip(PresetShapes[row * 6 + i].toShape()).background(c)
-                                .selectable(selected, role = Role.RadioButton) { onPick(argb) }
-                                .semantics { contentDescription = name },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (selected) MIcon(Sym.Check, null, tint = if (c.luminance() > 0.5f) Color.Black else Color.White)
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.sizeIn(maxWidth = 52.dp, maxHeight = 52.dp).fillMaxWidth().aspectRatio(1f)
+                                    .scale(s).clip(PresetShapes[row * 6 + i].toShape()).background(c)
+                                    .selectable(selected, role = Role.RadioButton) { onPick(argb) }
+                                    .semantics { contentDescription = name },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selected) MIcon(Sym.Check, null, tint = if (c.luminance() > 0.5f) Color.Black else Color.White)
+                            }
                         }
                     }
                 }

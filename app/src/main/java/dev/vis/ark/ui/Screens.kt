@@ -39,7 +39,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.vis.ark.MainActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Downloads
@@ -113,10 +113,11 @@ internal fun PageDialog(
     onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable () -> Unit, confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null, icon: (@Composable () -> Unit)? = null,
 ) {
+    val carried = carried()
     androidx.compose.ui.window.Dialog(
         onDismissRequest,
         androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
+    ) { carried.Into {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismissRequest) { MIcon(Sym.ArrowBack, "Back".t) }
@@ -133,7 +134,7 @@ internal fun PageDialog(
                 dismissButton?.invoke(); Spacer(Modifier.width(8.dp)); confirmButton()
             }
         }
-    }
+    } }
 }
 
 // ======================================================================= Settings
@@ -832,7 +833,7 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                                 modifier = Modifier.weight(1f),
-                            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            ) { FitText(label) }
                         }
                     }
                     when (kind) {
@@ -962,7 +963,7 @@ fun AiProviderScreen(onBack: () -> Unit) {
         Browser.host?.snack("AI provider saved".t)
         onBack()
     }
-    FullScreen("AI provider".t, onBack, actions = { TextButton(enabled = ok, onClick = save) { Text("Save".t) } }) {
+    FullScreen("AI provider".t, onBack) {
         Column(
             Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(horizontal = 16.dp).imePadding().navigationBarsPadding().padding(bottom = 32.dp),
@@ -976,7 +977,7 @@ fun AiProviderScreen(onBack: () -> Unit) {
                 Surface(shape = segmentShape(i, Ai.providers.size), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                     Row(
                         Modifier.fillMaxWidth().selectable(selected = id == o.id, role = androidx.compose.ui.semantics.Role.RadioButton) { id = o.id; showKey = false }
-                            .heightIn(min = 56.dp).padding(horizontal = 12.dp),
+                            .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(id == o.id, null); Spacer(Modifier.width(12.dp))
@@ -1025,12 +1026,13 @@ fun AiProviderScreen(onBack: () -> Unit) {
                         },
                     )
                     val shown = models.orEmpty().let { all -> if (model.isBlank() || all.any { it == model }) all else all.filter { it.contains(model, ignoreCase = true) } }.take(200)
+                    val carried = carried()
                     // Not focusable, so the keyboard stays up and typing keeps filtering the list.
                     androidx.compose.material3.DropdownMenu(
                         expanded = menu && shown.isNotEmpty(), onDismissRequest = { menu = false },
                         properties = androidx.compose.ui.window.PopupProperties(focusable = false),
                         modifier = Modifier.heightIn(max = 320.dp),
-                    ) {
+                    ) { carried.Into {
                         shown.forEach { m ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text(m, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -1038,7 +1040,7 @@ fun AiProviderScreen(onBack: () -> Unit) {
                                 trailingIcon = if (m == model) ({ MIcon(Sym.Check, null, tint = cs.primary) }) else null,
                             )
                         }
-                    }
+                    } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                     FilledTonalButton(
@@ -1231,8 +1233,9 @@ internal fun ChoiceGroup(title: String, options: List<String>, selected: Int, en
                         options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
-                    modifier = Modifier.weight(1f),
-                ) { Text(o, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(segmentWeight(o)),
+                ) { FitText(o, min = 7.sp) }
             }
         }
     }
@@ -1253,7 +1256,7 @@ private fun TextRow(title: String, value: String, hint: String, index: Int, coun
     var v by remember { mutableStateOf(value) }
     SettingBlock(title, index, count) {
         OutlinedTextField(
-            v, { v = it }, placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true, shape = RoundedCornerShape(16.dp),
+            v, { v = it }, placeholder = { FitText(hint, lines = 2) }, singleLine = true, shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onChange(v.trim()) }),
             trailingIcon = { if (v.trim() != value) TextButton({ onChange(v.trim()) }) { Text("Save".t) } },
@@ -1301,6 +1304,7 @@ fun HistoryScreen(onBack: () -> Unit) {
                                 Text(c.title.ifBlank { host }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(c.url, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            Spacer(Modifier.width(12.dp))
                             MIcon(Sym.History, "Reopen".t, tint = cs.onSurfaceVariant)
                         }
                     }

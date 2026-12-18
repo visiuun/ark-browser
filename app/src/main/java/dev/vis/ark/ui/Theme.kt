@@ -145,7 +145,8 @@ fun ArkTheme(content: @Composable () -> Unit) {
     val fontStyle = Prefs.fontStyle
     val fontRounded = Prefs.fontRounded
     val readingFont = Prefs.readingFont
-    val typography = remember(fontStyle, fontRounded, readingFont) { ArkFonts.typography(ArkType, fontStyle, fontRounded, readingFont) }
+    val lang = dev.vis.ark.Lang.code
+    val typography = remember(fontStyle, fontRounded, readingFont, lang) { ArkFonts.worded(ArkFonts.typography(ArkType, fontStyle, fontRounded, readingFont), lang) }
     val r = Prefs.roundness
     MaterialExpressiveTheme(
         colorScheme = scheme,
@@ -215,3 +216,45 @@ fun homeCardColor(): Color = if (Prefs.cardStyle == 0) MaterialTheme.colorScheme
 /** The outline of the home page's cards, for the outlined card style. */
 @Composable
 fun homeCardBorder(): BorderStroke? = if (Prefs.cardStyle == 1) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+
+/**
+ * Ark's logo (the two cards of the app icon) for the blank home page, in the theme's colours: the app icon itself
+ * with Ark's own balanced pink, otherwise redrawn from the colour scheme in use, so a wallpaper, a custom colour
+ * or a livelier palette colours the logo too.
+ */
+@Composable
+fun arkLogoPainter(): androidx.compose.ui.graphics.painter.Painter {
+    val cs = MaterialTheme.colorScheme
+    return if (colorSource() == 0 && Prefs.paletteStyle == 0) androidx.compose.ui.res.painterResource(dev.vis.ark.R.drawable.ic_launcher_fg)
+    else {
+        // The icon is a light card with a dark mark in both themes: take the lighter and darker of the container pair.
+        val a = cs.primaryContainer
+        val b = cs.onPrimaryContainer
+        val aLighter = (0.2126f * a.red + 0.7152f * a.green + 0.0722f * a.blue) >= (0.2126f * b.red + 0.7152f * b.green + 0.0722f * b.blue)
+        val card = if (aLighter) a else b
+        val mark = if (aLighter) b else a
+        val back = cs.tertiary
+        val image = remember(card, mark, back) {
+            // The same paths as res/drawable/ic_launcher_fg.xml.
+            androidx.compose.ui.graphics.vector.ImageVector.Builder(defaultWidth = 108.dp, defaultHeight = 108.dp, viewportWidth = 108f, viewportHeight = 108f).apply {
+                addGroup(rotate = -14f, pivotX = 54f, pivotY = 54f)
+                addPath(
+                    androidx.compose.ui.graphics.vector.addPathNodes("M38,34h30a8,8 0 0 1 8,8v24a8,8 0 0 1 -8,8h-30a8,8 0 0 1 -8,-8v-24a8,8 0 0 1 8,-8z"),
+                    fill = androidx.compose.ui.graphics.SolidColor(back), fillAlpha = 0.6f,
+                )
+                clearGroup()
+                addGroup(rotate = 9f, pivotX = 54f, pivotY = 54f)
+                addPath(
+                    androidx.compose.ui.graphics.vector.addPathNodes("M42,38h28a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8h-28a8,8 0 0 1 -8,-8v-22a8,8 0 0 1 8,-8z"),
+                    fill = androidx.compose.ui.graphics.SolidColor(card),
+                )
+                addPath(
+                    androidx.compose.ui.graphics.vector.addPathNodes("M43,67 L54,47 L58,47 L69,67 L64.5,67 L56,51 L47.5,67 Z"),
+                    fill = androidx.compose.ui.graphics.SolidColor(mark),
+                )
+                clearGroup()
+            }.build()
+        }
+        androidx.compose.ui.graphics.vector.rememberVectorPainter(image)
+    }
+}

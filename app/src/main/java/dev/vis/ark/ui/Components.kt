@@ -288,6 +288,67 @@ fun ConnectedTile(
     }
 }
 
+/**
+ * Every dialog and menu opens in a window of its own, and a new window starts again from the phone's own scale and
+ * vibration settings. This carries Ark's interface size, text size and haptics choice into it.
+ */
+internal class Carried(val density: androidx.compose.ui.unit.Density, val haptics: androidx.compose.ui.hapticfeedback.HapticFeedback)
+
+@Composable
+internal fun carried() = Carried(androidx.compose.ui.platform.LocalDensity.current, androidx.compose.ui.platform.LocalHapticFeedback.current)
+
+@Composable
+internal fun Carried.Into(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+    androidx.compose.ui.platform.LocalDensity provides density,
+    androidx.compose.ui.platform.LocalHapticFeedback provides haptics,
+    content = content,
+)
+
+/** Material's dialog, with its contents at Ark's interface size. Used in place of the Material one everywhere. */
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    properties: androidx.compose.ui.window.DialogProperties = androidx.compose.ui.window.DialogProperties(),
+) {
+    val c = carried()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = { c.Into(confirmButton) },
+        dismissButton = dismissButton?.let { { c.Into(it) } },
+        icon = icon?.let { { c.Into(it) } },
+        title = title?.let { { c.Into(it) } },
+        text = text?.let { { c.Into(it) } },
+        properties = properties,
+    )
+}
+
+/**
+ * A segment's share of a connected button group. Near enough equal when the words are alike; a much longer word
+ * ("Ark-Startseite" beside "Leer") gets more of the row, so it isn't squeezed while its neighbours sit half empty.
+ */
+internal fun segmentWeight(label: String) = label.length + 6f
+
+/**
+ * One line that shrinks to fit instead of wrapping or being cut off: wide fonts (Chunky), long words, large text.
+ * With [lines] above one it wraps first, and shrinks only if that many lines aren't enough.
+ */
+@Composable
+fun FitText(
+    text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    min: androidx.compose.ui.unit.TextUnit = 9.sp, lines: Int = 1,
+) {
+    val max = if (style.fontSize.isSp) style.fontSize else 14.sp
+    androidx.compose.material3.Text(
+        text, modifier, maxLines = lines, softWrap = lines > 1, style = style, overflow = TextOverflow.Ellipsis,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = if (min.value < max.value) min else max, maxFontSize = max, stepSize = 0.5.sp),
+    )
+}
+
 @Composable
 fun ConnectedRow(
     items: List<Triple<String, String, () -> Unit>>, modifier: Modifier = Modifier, height: Dp = 84.dp, selected: (Int) -> Boolean = { false },

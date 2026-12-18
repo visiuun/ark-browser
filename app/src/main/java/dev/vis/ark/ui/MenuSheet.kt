@@ -343,7 +343,7 @@ internal fun MenuEditor() {
     fun line(id: String, at: Int, count: Int, buttons: @Composable () -> Unit) {
         val tool = tools.getValue(id)
         Surface(shape = segmentShape(at, count), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
-            Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 MIcon(tool.icon, null, Modifier.size(22.dp), tint = cs.primary)
                 Spacer(Modifier.width(14.dp))
                 Text(tool.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -398,7 +398,7 @@ private fun quickToolIds(known: Set<String>): List<String> {
 private fun QuickToolDialog(tools: Map<String, QuickTool>, quick: List<String>, slot: Int, onDismiss: () -> Unit) {
     val current = quick[slot]
     fun save(ids: List<String>) { Prefs.quickTools = ids.joinToString(",") }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Quick tile".t) },
         text = {

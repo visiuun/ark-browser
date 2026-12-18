@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
@@ -65,7 +64,7 @@ fun AddToContent(tab: Tab, onHome: () -> Unit, onPdf: () -> Unit, onDone: () -> 
         @Composable
         fun line(icon: String, title: String, sub: String?, at: Int, on: Boolean = false, trailing: @Composable () -> Unit = {}, click: () -> Unit) {
             Surface(onClick = click, shape = segmentShape(at, 2 + extra.size), color = if (on) cs.primaryContainer else cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
-                Row(Modifier.heightIn(min = 64.dp).padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 64.dp).padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     MIcon(icon, null, tint = cs.primary)
                     Spacer(Modifier.width(18.dp))
                     Column(Modifier.weight(1f)) {
@@ -109,7 +108,7 @@ private fun EditBookmarkDialog(item: Saved.Item, onDone: () -> Unit) {
                     OutlinedTextField(folder, { folder = it }, label = { Text("Folder".t) }, placeholder = { Text("No folder".t) }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     Column(Modifier.heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
                         Saved.folders().forEach { f ->
-                            Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { folder = f }.heightIn(min = 48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { folder = f }.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 MIcon(Sym.FolderOpen, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                                 Spacer(Modifier.width(12.dp))
                                 Text(f, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -150,8 +149,8 @@ fun SavedScreen(activity: MainActivity, onBack: () -> Unit) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), modifier = Modifier.navigationBarsPadding()) {
             item(key = "kind") {
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                    ToggleButton(!reading, { reading = false }, shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(), modifier = Modifier.weight(1f)) { Text("Bookmarks".t, maxLines = 1) }
-                    ToggleButton(reading, { reading = true }, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(), modifier = Modifier.weight(1f)) { Text("Reading list".t, maxLines = 1) }
+                    ToggleButton(!reading, { reading = false }, shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(), modifier = Modifier.weight(1f)) { FitText("Bookmarks".t) }
+                    ToggleButton(reading, { reading = true }, shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(), modifier = Modifier.weight(1f)) { FitText("Reading list".t) }
                 }
             }
             item(key = "search") {

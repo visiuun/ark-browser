@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -289,7 +288,7 @@ private fun ChoiceDialog(req: Req.Choice, done: () -> Unit) {
                             ) {
                                 if (multiple) { if (c.id in selected) selected.remove(c.id) else selected.add(c.id) }
                                 else { req.r.complete(p.confirm(c)); done() }
-                            }.heightIn(min = 48.dp).padding(start = (depth * 12).dp),
+                            }.heightIn(min = 48.dp).padding(start = (depth * 12).dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (multiple) Checkbox(c.id in selected, null, enabled = !c.disabled)

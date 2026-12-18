@@ -174,7 +174,7 @@ private fun HomeSearch(activity: MainActivity, onSearch: () -> Unit) {
         Row(Modifier.padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             MIcon(Sym.Search, null, tint = cs.onSurfaceVariant)
             Spacer(Modifier.width(14.dp))
-            Text("Search or type a URL".t, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+            FitText("Search or type a URL".t, Modifier.weight(1f), MaterialTheme.typography.titleMedium.copy(color = cs.onSurfaceVariant))
             androidx.compose.material3.IconButton(onClick = { activity.voice { Browser.open(it, inNewTab = true) } }) { MIcon(Sym.Mic, "Voice search".t, tint = cs.onSurfaceVariant) }
         }
     }
@@ -198,7 +198,7 @@ private fun HomePins() {
             ) {
                 Favicon(Net.faviconFor(host), host, 52.dp, shape = shapes[i % shapes.size].toShape(), container = if (i % 2 == 0) cs.primaryContainer else cs.tertiaryContainer)
                 Spacer(Modifier.height(8.dp))
-                Text(pin.title, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(pin.title, style = MaterialTheme.typography.labelMedium)
             }
         }
         Column(
@@ -219,7 +219,7 @@ private fun AddPinDialog(onDone: () -> Unit) {
     var url by remember { mutableStateOf("") }
     var name by remember { mutableStateOf("") }
     val ok = dev.vis.ark.browser.Search.isUrlLike(url.trim())
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDone,
         title = { Text("Pin a site".t) },
         text = {

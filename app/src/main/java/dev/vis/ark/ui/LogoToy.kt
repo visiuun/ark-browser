@@ -231,7 +231,7 @@ fun BoxScope.ThrowableLogo(onTap: () -> Unit) {
             }
     )
     Image(
-        painterResource(dev.vis.ark.R.drawable.ic_launcher_fg), "Ark",
+        arkLogoPainter(), "Ark",
         Modifier
             .align(Alignment.Center)
             .requiredSize(180.dp)
@@ -372,7 +372,7 @@ fun BoxScope.SpinLogo(onTap: () -> Unit) {
     }
 
     Image(
-        painterResource(dev.vis.ark.R.drawable.ic_launcher_fg), "Ark",
+        arkLogoPainter(), "Ark",
         Modifier
             .align(Alignment.Center)
             .requiredSize(180.dp)

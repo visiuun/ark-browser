@@ -100,6 +100,15 @@ object ArkFonts {
         }
     }
 
+    /**
+     * A word too long for its line ("Zusammenfassungen" in a narrow row at a large text size) breaks at a syllable
+     * with a hyphen, by the rules of the language Ark is showing, instead of dropping its last letter to the next line.
+     */
+    fun worded(base: Typography, lang: String): Typography {
+        val locales = androidx.compose.ui.text.intl.LocaleList(when (lang) { "zh" -> "zh-Hans"; "pt" -> "pt-BR"; else -> lang })
+        return base.map { it.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, localeList = locales) }
+    }
+
     private fun TextUnit.tighten(): TextUnit = if (isSpecified) (value - 0.5f).sp else this
 
     private inline fun Typography.map(f: (TextStyle) -> TextStyle) = Typography(

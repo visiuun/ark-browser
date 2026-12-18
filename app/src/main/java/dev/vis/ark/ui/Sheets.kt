@@ -376,8 +376,9 @@ fun TranslateContent(tab: Tab, onDone: () -> Unit) {
                     Text(name(target) ?: target, style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer, maxLines = 1)
                 }
             }
+            val carried = carried()
             DropdownMenu(menu, onDismissRequest = { menu = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-                langs.forEach { l -> DropdownMenuItem(text = { Text(l.localizedDisplayName ?: l.code) }, onClick = { target = l.code; menu = false }) }
+                carried.Into { langs.forEach { l -> DropdownMenuItem(text = { Text(l.localizedDisplayName ?: l.code) }, onClick = { target = l.code; menu = false }) } }
             }
         }
     }

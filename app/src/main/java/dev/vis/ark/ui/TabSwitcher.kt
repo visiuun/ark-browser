@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.offset
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Tab
@@ -100,12 +101,19 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                 val normalCount = Browser.tabs.count { !it.private }
                 val privCount = Browser.tabs.count { it.private }
-                ToggleButton(checked = !privateMode, onCheckedChange = { privateMode = false }, shapes = androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()) {
-                    Text("Tabs · %s".t(normalCount))
-                }
-                ToggleButton(checked = privateMode, onCheckedChange = { privateMode = true }, shapes = androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()) {
-                    Text("Private · %s".t(privCount))
-                }
+                // Each as wide as its words; when the two don't fit (a wide font, a long language) they share the
+                // room by length and the text shrinks, instead of wrapping onto more lines.
+                val tabsLabel = "Tabs · %s".t(normalCount)
+                val privLabel = "Private · %s".t(privCount)
+                val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ToggleButton(
+                    checked = !privateMode, onCheckedChange = { privateMode = false }, shapes = androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    contentPadding = pad, modifier = Modifier.weight(tabsLabel.length + 5f, fill = false),
+                ) { FitText(tabsLabel, min = 7.sp) }
+                ToggleButton(
+                    checked = privateMode, onCheckedChange = { privateMode = true }, shapes = androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    contentPadding = pad, modifier = Modifier.weight(privLabel.length + 5f, fill = false),
+                ) { FitText(privLabel, min = 7.sp) }
             }
             // Reopen the tab closed last (the full list is in History).
             if (!privateMode && Browser.closed.isNotEmpty()) IconButton(onClick = { Browser.reopenLast(); onClose() }) { MIcon(Sym.History, "Reopen closed tab".t) }
@@ -218,7 +226,8 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
                     IconButton(onClick = { viewMenu = true }, modifier = Modifier.size(56.dp)) {
                         MIcon(when (view) { 1 -> Sym.ViewCarousel; 2 -> Sym.GridView; else -> Sym.ViewList }, "How tabs are shown".t, Modifier.size(28.dp))
                     }
-                    androidx.compose.material3.DropdownMenu(viewMenu, { viewMenu = false }, shape = RoundedCornerShape(rd(20.dp))) {
+                    val carried = carried()
+                    androidx.compose.material3.DropdownMenu(viewMenu, { viewMenu = false }, shape = RoundedCornerShape(rd(20.dp))) { carried.Into {
                         listOf(Triple(1, Sym.ViewCarousel, "Cards".t), Triple(2, Sym.GridView, "Grid".t), Triple(3, Sym.ViewList, "List".t)).forEach { (id, icon, name) ->
                             androidx.compose.material3.DropdownMenuItem(
                                 { Text(name) }, { dev.vis.ark.data.Prefs.tabView = id; viewMenu = false }, leadingIcon = { MIcon(icon, null) },
@@ -236,7 +245,7 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
                             },
                             leadingIcon = { MIcon(Sym.Public, null) }, trailingIcon = if (together && grid) ({ MIcon(Sym.Check, "Selected".t) }) else null,
                         )
-                    }
+                    } }
                 }
                 Surface(onClick = { onNewTab(privateMode) }, shape = CircleShape, color = cs.surfaceContainerHighest, modifier = Modifier.width(118.dp).height(58.dp)) {
                     Box(contentAlignment = Alignment.Center) { MIcon(Sym.Add, "New tab".t, Modifier.size(30.dp)) }
@@ -265,6 +274,8 @@ private fun SpacesRow(onCreate: () -> Unit, onEdit: (dev.vis.ark.data.Spaces.Spa
     val spaces = dev.vis.ark.data.Spaces.list
     androidx.compose.foundation.lazy.LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 16.dp),
+        // "All" and "+" are padded out to the 48dp touch size and the spaces are not: centre them on one line.
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
     ) {
         if (spaces.isNotEmpty()) item {
@@ -306,7 +317,7 @@ private fun SpaceDialog(sp: dev.vis.ark.data.Spaces.Space?, onDone: () -> Unit) 
     var name by remember { mutableStateOf(sp?.name ?: "") }
     var emoji by remember { mutableStateOf(sp?.emoji ?: "") }
     var color by remember { mutableStateOf(sp?.color ?: SPACE_COLORS[(dev.vis.ark.data.Spaces.list.size + 1) % SPACE_COLORS.size]) }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDone,
         title = { Text(if (sp == null) "New space".t else "Edit space".t) },
         text = {
@@ -343,7 +354,7 @@ private fun SpaceDialog(sp: dev.vis.ark.data.Spaces.Space?, onDone: () -> Unit) 
 
 @Composable
 private fun MoveToSpaceDialog(t: Tab, onDone: () -> Unit) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDone,
         title = { Text("Move to space".t) },
         text = {
@@ -487,7 +498,7 @@ private fun TabRow(t: Tab, onOpen: () -> Unit, onCloseTab: () -> Unit, onHold: (
                 ) { change, dx -> change.consume(); scope.launch { drag.snapTo(drag.value + dx) } }
             }
             .fillMaxWidth().clip(shape).background(if (here) cs.primaryContainer else cs.surfaceContainerHigh)
-            .holdable(onOpen, onHold).heightIn(min = 64.dp).padding(start = 14.dp),
+            .holdable(onOpen, onHold).heightIn(min = 64.dp).padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Favicon(t.favicon, t.host, 34.dp, container = cs.surfaceContainerHighest)
@@ -526,13 +537,13 @@ private fun TabActions(t: Tab, shown: List<Tab>, onMove: () -> Unit, onDone: () 
         if (same.size > 1) add(Triple(Sym.Close, "Close %s tabs from %s".t(same.size, site)) { Browser.closeMany(same) })
         if (others.isNotEmpty()) add(Triple(Sym.DeleteSweep, "Close other tabs".t) { Browser.closeMany(others) })
     }
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
         onDismissRequest = onDone,
         title = { Text(t.displayTitle, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column {
                 rows.forEach { (icon, label, run) ->
-                    Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { run(); onDone() }.heightIn(min = 52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(CircleShape).clickable { run(); onDone() }.heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         MIcon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(16.dp))
                         Text(label, style = MaterialTheme.typography.bodyLarge)

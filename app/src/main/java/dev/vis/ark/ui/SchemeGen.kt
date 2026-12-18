@@ -85,7 +85,8 @@ object SchemeGen {
         surface = Color(surface), onSurface = Color(onSurface),
         surfaceVariant = Color(surfaceVariant), onSurfaceVariant = Color(onSurfaceVariant),
         surfaceTint = Color(surfaceTint),
-        inverseSurface = Color(inverseSurface), inverseOnSurface = Color(inverseOnSurface),
+        // The stock inverse text is a mid grey; snackbars and the selected "All" chip read better at full strength.
+        inverseSurface = Color(inverseSurface), inverseOnSurface = Color(neutralPalette.tone(if (isDark) 20 else 95)),
         error = Color(error), onError = Color(onError),
         errorContainer = Color(errorContainer), onErrorContainer = Color(onErrorContainer),
         outline = Color(outline), outlineVariant = Color(outlineVariant),
