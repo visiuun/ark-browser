@@ -237,3 +237,8 @@ license; nothing in Parts 1 and 2 restricts your rights to these components.
       Source: https://github.com/darkreader/darkreader
   - Material Symbols (icons)                               Apache 2.0
       Google, https://github.com/google/material-design-icons
+  - Google Sans Flex, Lexend, OpenDyslexic (fonts)         SIL OFL 1.1
+      Google; the Lexend project, https://www.lexend.com;
+      Abbie Gonzalez, https://opendyslexic.org
+  - material-color-utilities (colour schemes)              Apache 2.0
+      Google and Jordon de Hoog, https://github.com/jordond/MaterialKolor

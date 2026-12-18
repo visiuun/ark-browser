@@ -87,4 +87,18 @@ object Sym {
     const val ViewList = "\uE8EF" // view_list
     const val DarkMode = "\uE51C" // dark_mode
     const val Logout = "\uE9BA" // logout
+    const val Contrast = "\uEB37" // contrast
+    const val Colorize = "\uE3B8" // colorize
+    const val Gradient = "\uE3E9" // gradient
+    const val TextFields = "\uE262" // text_fields
+    const val RoundedCorner = "\uE920" // rounded_corner
+    const val Accessibility = "\uE92C" // accessibility_new
+    const val Dashboard = "\uE871" // dashboard
+    const val Shapes = "\uE602" // shapes
+    const val AspectRatio = "\uE85B" // aspect_ratio
+    const val FormatSize = "\uE245" // format_size
+    const val Animation = "\uE71C" // animation
+    const val Vibration = "\uF2CB" // vibration
+    const val Tonality = "\uE427" // tonality
+    const val TextIncrease = "\uEAE2" // text_increase
 }

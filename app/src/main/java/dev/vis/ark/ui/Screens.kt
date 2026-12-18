@@ -91,7 +91,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Saved, Passwords, Ai }
+enum class Screen { None, Settings, History, Downloads, Extensions, Saved, Passwords, Ai, Appearance }
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -215,43 +215,10 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
 
             item { SectionLabel("Appearance".t) }
-            item {
-                ChoiceGroup("Theme".t, listOf("System".t, "Light".t, "Dark".t), Prefs.themeMode, index = 0, count = 7) {
-                    Prefs.themeMode = it; apply()
-                }
-            }
-            item { ToggleRow("OLED black".t, Prefs.oled, 1, 7, "Pure black in dark mode — saves battery on OLED screens".t) { Prefs.oled = it; apply() } }
-            item { AccentPicker(2, 7) }
-            item { ChoiceGroup("Websites".t, listOf("Auto".t, "Light".t, "Dark".t), Prefs.webTheme, index = 3, count = 7) { Prefs.webTheme = it; apply() } }
-            item {
-                ToggleRow("Darken every site".t, Prefs.darkenSites, 4, 7, "Sites without a dark mode turn dark too while websites are dark. Uses Dark Reader, built in.".t) {
-                    Prefs.darkenSites = it; Engine.applyDarkReader()
-                }
-            }
-            item { ToggleRow("Hide bar while scrolling".t, Prefs.autoHideBar, 5, 7, "Slides away as you scroll down a page, back when you scroll up".t) { Prefs.autoHideBar = it } }
+            item { ClickRow("Customise appearance".t, "Theme, colours, font, corners and sizes".t, 0, 3) { onOpen(Screen.Appearance) } }
+            item { ToggleRow("Hide bar while scrolling".t, Prefs.autoHideBar, 1, 3, "Slides away as you scroll down a page, back when you scroll up".t) { Prefs.autoHideBar = it } }
             // Ark's own language: the phone's when Ark has it, or one picked here.
-            item { ClickRow("Language".t, dev.vis.ark.Lang.NAMES[Prefs.language] ?: "System".t, 6, 7) { langDialog = true } }
-            item {
-                InterfaceSizeSlider(
-                    title = { "Interface size · %s%%".t(it) }, value = Prefs.uiScale, index = 0,
-                    description = "Ark's bars, menus, settings and tabs, without changing your other apps. Websites keep their own zoom.".t,
-                ) { Prefs.uiScale = it }
-            }
-            item {
-                InterfaceSizeSlider(
-                    title = { "Interface text size · %s%%".t(it) }, value = Prefs.uiTextScale, index = 1,
-                ) { Prefs.uiTextScale = it }
-            }
-            item {
-                SettingBlock("Website text size · %s%%".t((Prefs.fontScale * 100).toInt()), 2, 4) {
-                    Slider(value = Prefs.fontScale, onValueChange = { Prefs.fontScale = (Math.round(it * 20) / 20f) }, onValueChangeFinished = { apply() }, valueRange = 0.7f..1.8f)
-                }
-            }
-            item {
-                SettingBlock("Corners · %s%%".t((Prefs.roundness * 100).toInt()), 3, 4) {
-                    Slider(value = Prefs.roundness, onValueChange = { Prefs.roundness = (Math.round(it * 10) / 10f) }, valueRange = 0.4f..1.6f)
-                }
-            }
+            item { ClickRow("Language".t, dev.vis.ark.Lang.NAMES[Prefs.language] ?: "System".t, 2, 3) { langDialog = true } }
 
             item { SectionLabel("Menu & gestures".t) }
             item { ClickRow("Customise menu".t, "Move or remove anything in the menu".t, 0, 4) { menuDialog = true } }
@@ -964,50 +931,6 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
     }
 }
 
-/** Colour: the wallpaper's (Android 12+), Ark's own, a preset, or any hue. */
-@Composable
-private fun AccentPicker(index: Int, count: Int) {
-    val cs = MaterialTheme.colorScheme
-    val wallpaper = Build.VERSION.SDK_INT >= 31
-    val custom = Prefs.accent != 0 && Prefs.accent !in ACCENTS
-    SettingBlock("Colour".t, index, count) {
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-            if (wallpaper) item { Swatch(cs.primary.takeIf { Prefs.dynamicColor && Prefs.accent == 0 } ?: androidx.compose.ui.graphics.Color(0xFF6D8BA8), "Wallpaper".t, Prefs.dynamicColor && Prefs.accent == 0, label = "W") { Prefs.accent = 0; Prefs.dynamicColor = true } }
-            item { Swatch(androidx.compose.ui.graphics.Color(0xFF8E3F63), "Ark pink".t, Prefs.accent == 0 && (!Prefs.dynamicColor || !wallpaper)) { Prefs.accent = 0; Prefs.dynamicColor = false } }
-            items(ACCENTS) { c -> Swatch(androidx.compose.ui.graphics.Color(c), "Colour".t, Prefs.accent == c) { Prefs.accent = c } }
-        }
-        var hue by remember { mutableStateOf(if (custom) FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(Prefs.accent, it) }[0] else 200f) }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-            Text("Any colour".t, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-            Slider(
-                value = hue, valueRange = 0f..359f,
-                onValueChange = { hue = it; Prefs.accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(it, 0.65f, 0.5f)) },
-                modifier = Modifier.weight(1f),
-                // The slider shows its hue only once a custom colour is in use; otherwise it's in the theme's colours.
-                colors = if (custom) androidx.compose.material3.SliderDefaults.colors(
-                    thumbColor = androidx.compose.ui.graphics.Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hue, 0.65f, 0.5f))),
-                    activeTrackColor = androidx.compose.ui.graphics.Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hue, 0.65f, 0.5f))),
-                ) else androidx.compose.material3.SliderDefaults.colors(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Swatch(color: androidx.compose.ui.graphics.Color, name: String, selected: Boolean, label: String? = null, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(44.dp).clip(if (selected) MaterialShapes.Cookie9Sided.toShape() else CircleShape).background(color)
-            .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = name },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) MIcon(Sym.Check, null, Modifier.size(20.dp), tint = androidx.compose.ui.graphics.Color.White)
-        else if (label != null) Text(label, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
 /** Pick the AI behind Summarize and Browse for me: free by default, or your own key, checked before it's saved. */
 @Composable
 fun AiProviderScreen(onBack: () -> Unit) {
@@ -1283,30 +1206,6 @@ private fun ClearDataDialog(onDone: () -> Unit) {
         },
         dismissButton = { TextButton(onDone) { Text("Cancel".t) } },
     )
-}
-
-@Composable
-private fun InterfaceSizeSlider(
-    title: (Int) -> String, value: Float, index: Int, description: String? = null, onCommit: (Float) -> Unit,
-) {
-    // Commit on release so the slider stays under the finger throughout the gesture.
-    var size by remember(value) { mutableFloatStateOf(value) }
-    val label = title(Math.round(size * 100))
-    SettingBlock(label, index, 4) {
-        if (description != null) {
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Slider(
-                value = size,
-                onValueChange = { size = Math.round(it * 20) / 20f },
-                onValueChangeFinished = { onCommit(size) },
-                valueRange = UI_SCALE_MIN..UI_SCALE_MAX, steps = 9,
-                modifier = Modifier.weight(1f).semantics { contentDescription = label },
-            )
-            if (value != 1f) TextButton(onClick = { onCommit(1f) }) { Text("Reset".t) }
-        }
-    }
 }
 
 @Composable

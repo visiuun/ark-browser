@@ -57,7 +57,7 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 | **Languages** | 17 languages. Ark follows your phone's language, or pick one in Settings › Appearance |
 | **Web apps** | Install sites as apps with their own icon and window |
 | **Reader tools** | Reading mode, Listen (read aloud), hide elements for good, translate on device |
-| **Themes** | Material You or any accent colour, adjustable interface size and corners, OLED black, dark mode for every site |
+| **Themes** | Material You or any colour in three palette styles, a choice of fonts, adjustable interface size and corners, OLED black, dark mode for every site |
 | **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock, profile locks |
 | **Encrypted backup** | Everything important in one password-protected file |
 | **Widgets** | A search bar and your pinned sites on the home screen |
@@ -138,10 +138,13 @@ Two home-screen **widgets** come with Ark: a search bar (with a private-tab butt
 
 ## Make it yours
 
-Built on Google's Material 3 Expressive: connected button groups, spring motion, expressive shapes, wavy progress. In **Settings › Appearance**:
+Built on Google's Material 3 Expressive: connected button groups, spring motion, expressive shapes, wavy progress. **Settings › Customise appearance** has a screen of its own:
 
-- **Colour**: your wallpaper's colours (Material You, Android 12+), Ark pink, a preset, or any hue from a slider.
-- **Interface size and text size** can be adjusted independently from 75% to 125% in Settings → Appearance. Try 75% for a compact layout with 100% text. Website text size and Android's display settings stay separate.
+- **Colour**: your wallpaper's colours (Material You, Android 12+), Ark pink, one of twelve presets, or any colour you mix from hue, saturation and brightness or type as a hex code, with a live preview. **Palette style** makes Ark's own and custom themes balanced, vibrant or expressive.
+- **Text**: the phone's own font, or Google Sans Flex as it is, **Chunky** or **Tall**, with sharp or rounded edges. **Lexend** and **OpenDyslexic** are there for easier reading. Websites keep their own fonts.
+- **Card style**: the home page's cards filled, outlined or plain.
+- **Effects**: bouncy Material Expressive motion or the calmer standard one, and haptic feedback on or off.
+- **Interface size and text size** can be adjusted independently from 75% to 125%. Try 75% for a compact layout with 100% text. Website text size and Android's display settings stay separate.
 - **Corners**: from crisp to extra round; cards, sheets, settings and tab cards all follow.
 - **Theme**: system, light, dark, and a dedicated **OLED true-black** mode.
 - **Darken every site**: with websites shown dark, sites that have no dark mode of their own are darkened too, by a built-in [Dark Reader](https://darkreader.org).
@@ -230,6 +233,8 @@ Requires JDK 17 and the Android SDK (compileSdk 37). Release signing is read fro
 - [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill: bundled ad blocker (GPL 3.0)
 - [Dark Reader](https://github.com/darkreader/darkreader): bundled website darkening (MIT)
 - [Material Symbols](https://fonts.google.com/icons): icons (Apache 2.0)
+- Fonts: [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), [Lexend](https://www.lexend.com) and [OpenDyslexic](https://opendyslexic.org) (SIL Open Font License)
+- [material-color-utilities](https://github.com/jordond/MaterialKolor): colour schemes from one colour (Apache 2.0)
 - Data: Open-Meteo, OpenStreetMap, Wikipedia, Hacker News, DuckDuckGo, addons.mozilla.org; free AI by Pollinations
 
 ## License
@@ -240,6 +245,6 @@ Ark is **free for noncommercial use, and credit is mandatory**: [PolyForm Noncom
 - **You must** credit "Based on Ark by visiuun" with a link to this repo, both inside your app and wherever you offer it, and keep the license with every copy.
 - **You can't**, without written permission: sell it, add ads or paid placements, monetize user data, ship it in a for-profit product, or pass a fork off as Ark.
 
-Releases before 1.5.0 were published under CC BY-NC 4.0. Bundled components (GeckoView, uBlock Origin, Dark Reader, Material Symbols) keep their own licenses, listed in [LICENSE](LICENSE).
+Releases before 1.5.0 were published under CC BY-NC 4.0. Bundled components (GeckoView, uBlock Origin, Dark Reader, Material Symbols, the fonts, material-color-utilities) keep their own licenses, listed in [LICENSE](LICENSE).
 
 Not affiliated with The Browser Company or Arc. "Arc" is referenced only to describe the layout this app reproduces.

@@ -1,6 +1,17 @@
 package dev.vis.ark.ui
 
+import android.content.Context
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -17,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -92,18 +102,50 @@ internal class InterfaceDensity(private val system: Density, layout: Float, text
     override fun Dp.toSp(): TextUnit = with(system) { (this@toSp / ratio).toSp() }
 }
 
+/** The colour source in use (0 Ark's own, 1 the wallpaper's, 2 a custom colour): Android has wallpaper colours from 12 on. */
+fun colorSource(): Int = Prefs.colorSource.let { if (it == 1 && Build.VERSION.SDK_INT < 31) 0 else it.coerceIn(0, 2) }
+
+/** The pink Ark's own colours are built around. */
+const val ARK_SEED = 0xFF8E3F63.toInt()
+
+/**
+ * The colours Settings › Appearance asks for. Ark's own are hand-tuned in the balanced palette style and
+ * generated from [ARK_SEED] in the other two; the colour dialog passes [source], [seed] to preview a colour.
+ */
+fun arkScheme(
+    ctx: Context, dark: Boolean, source: Int = colorSource(), seed: Int = Prefs.customSeed,
+    style: Int = Prefs.paletteStyle, oled: Boolean = Prefs.oled,
+): ColorScheme {
+    val scheme = when {
+        source == 2 -> SchemeGen.scheme(seed, dark, style).let { if (dark) it.unbrown() else it }
+        source == 1 && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        style == 0 -> if (dark) ArkDark else ArkLight
+        else -> SchemeGen.scheme(ARK_SEED, dark, style)
+    }
+    return if (dark && oled) scheme.oled() else scheme
+}
+
+/** Does nothing: what haptic feedback is while it's switched off in Settings › Appearance. */
+private object NoHaptics : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {}
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArkTheme(content: @Composable () -> Unit) {
     val dark = isAppDark()
     val ctx = LocalContext.current
-    var scheme = when {
-        Prefs.accent != 0 -> seedScheme(Color(Prefs.accent), dark)
-        Prefs.dynamicColor && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> ArkDark
-        else -> ArkLight
-    }
-    if (dark && Prefs.oled) scheme = scheme.oled()
+    // New wallpaper colours arrive as a configuration change.
+    val config = LocalConfiguration.current
+    val source = colorSource()
+    val seed = Prefs.customSeed
+    val style = Prefs.paletteStyle
+    val oled = Prefs.oled
+    val scheme = animateColorScheme(remember(dark, source, seed, style, oled, config) { arkScheme(ctx, dark, source, seed, style, oled) })
+    val fontStyle = Prefs.fontStyle
+    val fontRounded = Prefs.fontRounded
+    val readingFont = Prefs.readingFont
+    val typography = remember(fontStyle, fontRounded, readingFont) { ArkFonts.typography(ArkType, fontStyle, fontRounded, readingFont) }
     val r = Prefs.roundness
     MaterialExpressiveTheme(
         colorScheme = scheme,
@@ -114,51 +156,62 @@ fun ArkTheme(content: @Composable () -> Unit) {
             large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp * r),
             extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp * r),
         ),
-        motionScheme = MotionScheme.expressive(),
-        typography = ArkType,
+        motionScheme = if (Prefs.bouncy) MotionScheme.expressive() else MotionScheme.standard(),
+        typography = typography,
     ) {
         val base = LocalDensity.current
         val layout = Prefs.uiScale
         val text = Prefs.uiTextScale
         val density = remember(base, layout, text) { InterfaceDensity(base, layout, text) }
+        val haptics = if (Prefs.haptics) LocalHapticFeedback.current else NoHaptics
         // Always the same wrapper (even at 100%), so changing the size keeps open screens and their state.
-        CompositionLocalProvider(LocalDensity provides density, content = content)
+        CompositionLocalProvider(LocalDensity provides density, LocalHapticFeedback provides haptics, content = content)
     }
 }
+
+private val SchemeSpec: AnimationSpec<Color> = tween(400, easing = FastOutSlowInEasing)
+
+@Composable
+private fun Color.animated(): Color = animateColorAsState(this, SchemeSpec, label = "role").value
+
+/** Animates every colour role towards [target], so picking another colour sweeps through the whole interface. */
+@Composable
+private fun animateColorScheme(target: ColorScheme): ColorScheme = ColorScheme(
+    primary = target.primary.animated(), onPrimary = target.onPrimary.animated(),
+    primaryContainer = target.primaryContainer.animated(), onPrimaryContainer = target.onPrimaryContainer.animated(),
+    inversePrimary = target.inversePrimary.animated(),
+    secondary = target.secondary.animated(), onSecondary = target.onSecondary.animated(),
+    secondaryContainer = target.secondaryContainer.animated(), onSecondaryContainer = target.onSecondaryContainer.animated(),
+    tertiary = target.tertiary.animated(), onTertiary = target.onTertiary.animated(),
+    tertiaryContainer = target.tertiaryContainer.animated(), onTertiaryContainer = target.onTertiaryContainer.animated(),
+    background = target.background.animated(), onBackground = target.onBackground.animated(),
+    surface = target.surface.animated(), onSurface = target.onSurface.animated(),
+    surfaceVariant = target.surfaceVariant.animated(), onSurfaceVariant = target.onSurfaceVariant.animated(),
+    surfaceTint = target.surfaceTint.animated(),
+    inverseSurface = target.inverseSurface.animated(), inverseOnSurface = target.inverseOnSurface.animated(),
+    error = target.error.animated(), onError = target.onError.animated(),
+    errorContainer = target.errorContainer.animated(), onErrorContainer = target.onErrorContainer.animated(),
+    outline = target.outline.animated(), outlineVariant = target.outlineVariant.animated(),
+    scrim = target.scrim.animated(),
+    surfaceBright = target.surfaceBright.animated(), surfaceDim = target.surfaceDim.animated(),
+    surfaceContainer = target.surfaceContainer.animated(), surfaceContainerHigh = target.surfaceContainerHigh.animated(),
+    surfaceContainerHighest = target.surfaceContainerHighest.animated(), surfaceContainerLow = target.surfaceContainerLow.animated(),
+    surfaceContainerLowest = target.surfaceContainerLowest.animated(),
+    primaryFixed = target.primaryFixed.animated(), primaryFixedDim = target.primaryFixedDim.animated(),
+    onPrimaryFixed = target.onPrimaryFixed.animated(), onPrimaryFixedVariant = target.onPrimaryFixedVariant.animated(),
+    secondaryFixed = target.secondaryFixed.animated(), secondaryFixedDim = target.secondaryFixedDim.animated(),
+    onSecondaryFixed = target.onSecondaryFixed.animated(), onSecondaryFixedVariant = target.onSecondaryFixedVariant.animated(),
+    tertiaryFixed = target.tertiaryFixed.animated(), tertiaryFixedDim = target.tertiaryFixedDim.animated(),
+    onTertiaryFixed = target.onTertiaryFixed.animated(), onTertiaryFixedVariant = target.onTertiaryFixedVariant.animated(),
+)
 
 /** A corner radius scaled by Settings › Appearance › Corners. */
 fun rd(v: Dp): Dp = v * Prefs.roundness
 
-/** Accent presets for Settings › Appearance › Colour (ARGB). */
-val ACCENTS = listOf(0xFF3F6FD8.toInt(), 0xFF00897B.toInt(), 0xFF43A047.toInt(), 0xFFF9A825.toInt(), 0xFFEF6C00.toInt(), 0xFFE53935.toInt(), 0xFF8E24AA.toInt())
+/** Colour of the home page's cards, by Settings › Appearance › Card style (0 filled, 1 outlined, 2 none). */
+@Composable
+fun homeCardColor(): Color = if (Prefs.cardStyle == 0) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent
 
-/**
- * A full Material colour scheme from one colour: the accent at Material's usual tones, quieter versions of it
- * for secondary colours, a neighbouring hue for tertiary, and surfaces faintly tinted with it.
- */
-fun seedScheme(seed: Color, dark: Boolean): ColorScheme {
-    val hsl = FloatArray(3)
-    androidx.core.graphics.ColorUtils.colorToHSL(seed.toArgb(), hsl)
-    val h = hsl[0]; val s = hsl[1].coerceIn(0.35f, 0.85f)
-    fun c(hue: Float, sat: Float, l: Float) = Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf((hue + 360f) % 360f, sat.coerceIn(0f, 1f), l.coerceIn(0f, 1f))))
-    val t = h + 50f
-    return if (!dark) lightColorScheme(
-        primary = c(h, s, 0.40f), onPrimary = Color.White, primaryContainer = c(h, s, 0.90f), onPrimaryContainer = c(h, s, 0.14f),
-        secondary = c(h, s * 0.35f, 0.42f), onSecondary = Color.White, secondaryContainer = c(h, s * 0.45f, 0.90f), onSecondaryContainer = c(h, s * 0.4f, 0.14f),
-        tertiary = c(t, s * 0.6f, 0.40f), onTertiary = Color.White, tertiaryContainer = c(t, s * 0.6f, 0.90f), onTertiaryContainer = c(t, s * 0.6f, 0.14f),
-        background = c(h, 0.3f, 0.985f), onBackground = c(h, 0.08f, 0.11f), surface = c(h, 0.3f, 0.985f), onSurface = c(h, 0.08f, 0.11f),
-        surfaceVariant = c(h, 0.15f, 0.90f), onSurfaceVariant = c(h, 0.08f, 0.30f), outline = c(h, 0.06f, 0.50f), outlineVariant = c(h, 0.10f, 0.80f),
-        surfaceContainerLowest = Color.White, surfaceContainerLow = c(h, 0.30f, 0.965f), surfaceContainer = c(h, 0.25f, 0.945f),
-        surfaceContainerHigh = c(h, 0.22f, 0.925f), surfaceContainerHighest = c(h, 0.20f, 0.905f),
-        inversePrimary = c(h, s, 0.80f),
-    ) else darkColorScheme(
-        primary = c(h, s, 0.80f), onPrimary = c(h, s, 0.20f), primaryContainer = c(h, s * 0.8f, 0.30f), onPrimaryContainer = c(h, s, 0.90f),
-        secondary = c(h, s * 0.35f, 0.78f), onSecondary = c(h, s * 0.35f, 0.20f), secondaryContainer = c(h, s * 0.3f, 0.30f), onSecondaryContainer = c(h, s * 0.4f, 0.90f),
-        tertiary = c(t, s * 0.6f, 0.78f), onTertiary = c(t, s * 0.6f, 0.20f), tertiaryContainer = c(t, s * 0.5f, 0.30f), onTertiaryContainer = c(t, s * 0.6f, 0.90f),
-        background = c(h, 0.12f, 0.07f), onBackground = c(h, 0.10f, 0.90f), surface = c(h, 0.12f, 0.07f), onSurface = c(h, 0.10f, 0.90f),
-        surfaceVariant = c(h, 0.10f, 0.28f), onSurfaceVariant = c(h, 0.10f, 0.80f), outline = c(h, 0.06f, 0.58f), outlineVariant = c(h, 0.08f, 0.28f),
-        surfaceContainerLowest = c(h, 0.12f, 0.05f), surfaceContainerLow = c(h, 0.12f, 0.10f), surfaceContainer = c(h, 0.12f, 0.12f),
-        surfaceContainerHigh = c(h, 0.10f, 0.16f), surfaceContainerHighest = c(h, 0.09f, 0.20f),
-        inversePrimary = c(h, s, 0.40f),
-    )
-}
+/** The outline of the home page's cards, for the outlined card style. */
+@Composable
+fun homeCardBorder(): BorderStroke? = if (Prefs.cardStyle == 1) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null

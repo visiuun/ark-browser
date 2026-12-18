@@ -311,6 +311,7 @@ private class ToyHaptics(private val view: View) {
     private var lastAt = 0L
 
     private fun play(primitive: Int, scale: Float, fallback: Int, minGapMs: Long = 0) {
+        if (!dev.vis.ark.data.Prefs.haptics) return
         val now = System.currentTimeMillis()
         if (now - lastAt < minGapMs) return
         lastAt = now
@@ -361,7 +362,7 @@ fun BoxScope.SpinLogo(onTap: () -> Unit) {
             val before = angle
             angle += v * (1f - decay) / 0.7f
             v *= decay
-            if (abs(v) > 240f && floor(angle / 90f) != floor(before / 90f)) {
+            if (dev.vis.ark.data.Prefs.haptics && abs(v) > 240f && floor(angle / 90f) != floor(before / 90f)) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
         }

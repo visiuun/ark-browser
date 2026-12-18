@@ -244,7 +244,7 @@ private fun AddPinDialog(onDone: () -> Unit) {
 
 @Composable
 private fun Card(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(rd(32.dp)), content: @Composable () -> Unit) {
-    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) { content() }
+    Surface(shape = shape, color = homeCardColor(), border = homeCardBorder(), modifier = modifier.fillMaxWidth()) { content() }
 }
 
 // ------------------------------------------------------------------ weather
@@ -450,7 +450,7 @@ private fun WikiCards() {
         SectionLabel("Most read".t)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(f.mostRead) { a ->
-                Surface(onClick = { Browser.newTab(a.url) }, shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerLow, modifier = Modifier.width(220.dp)) {
+                Surface(onClick = { Browser.newTab(a.url) }, shape = RoundedCornerShape(28.dp), color = homeCardColor(), border = homeCardBorder(), modifier = Modifier.width(220.dp)) {
                     Column {
                         if (a.image != null) NetImage(a.image, Modifier.fillMaxWidth().height(110.dp))
                         Column(Modifier.padding(14.dp)) {

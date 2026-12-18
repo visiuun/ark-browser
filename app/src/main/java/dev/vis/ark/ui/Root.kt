@@ -470,6 +470,7 @@ fun ArkRoot(activity: MainActivity) {
                 Screen.Saved -> SavedScreen(activity, onBack = { screen = Screen.None })
                 Screen.Passwords -> PasswordsScreen(activity, onBack = { screen = Screen.Settings })
                 Screen.Ai -> AiProviderScreen(onBack = { screen = Screen.Settings })
+                Screen.Appearance -> AppearanceScreen(onBack = { screen = Screen.Settings })
             }
         }
 

@@ -25,6 +25,13 @@ object Prefs {
         if (!sp.contains("uiTextScale")) {
             sp.edit { putFloat("uiTextScale", sp.getFloat("uiScale", 1f)) }
         }
+        // Up to 1.14 the colour was "accent" (0: Ark's or the wallpaper's, by "dynamicColor"). Carry it over once.
+        if (!sp.contains("colorSource")) sp.edit {
+            val accent = sp.getInt("accent", 0)
+            if (accent != 0) { putInt("colorSource", 2); putInt("customSeed", accent or 0xFF000000.toInt()) }
+            else putInt("colorSource", if (sp.getBoolean("dynamicColor", true)) 1 else 0)
+            remove("accent"); remove("dynamicColor")
+        }
         appCtx = ctx.applicationContext
         loadPins()
         loadZoom()
@@ -78,11 +85,18 @@ object Prefs {
     var customEngine by Pref("customEngine", "")   // address of the user's own search engine, with %s for the query
     var language by Pref("language", "")           // "" follows the phone; otherwise a code from Lang.NAMES
     var oled by Pref("oled", true)
-    var dynamicColor by Pref("dynamicColor", true)
+    var colorSource by Pref("colorSource", 1)      // colours: 0 Ark's own, 1 the wallpaper's (Android 12+, else Ark's), 2 from customSeed
+    var customSeed by Pref("customSeed", 0xFFFF5A36.toInt()) // ARGB colour the custom theme is built from
+    var paletteStyle by Pref("paletteStyle", 0)    // how colourful: 0 balanced, 1 vibrant, 2 expressive
+    var fontStyle by Pref("fontStyle", 0)          // 0 the phone's font, then Google Sans Flex: 1 as it is, 2 chunky, 3 tall
+    var fontRounded by Pref("fontRounded", true)   // Google Sans Flex with rounded ends
+    var readingFont by Pref("readingFont", 0)      // replaces the font: 0 none, 1 Lexend, 2 OpenDyslexic
+    var cardStyle by Pref("cardStyle", 0)          // the home page's cards: 0 filled, 1 outlined, 2 none
+    var bouncy by Pref("bouncy", true)             // springy Material Expressive motion; off: the standard, calmer one
+    var haptics by Pref("haptics", true)           // vibrate on long-presses, swipes and the logo
     var webTheme by Pref("webTheme", 0)            // 0 follow app, 1 light, 2 dark
     var darkOwned by Pref("darkOwned", false)      // the installed Dark Reader is the one Ark bundled (so Ark may switch it off)
     var darkenSites by Pref("darkenSites", false)  // Dark Reader on sites without a dark mode, while websites are shown dark
-    var accent by Pref("accent", 0)                // 0: Ark's own colours (or the wallpaper's with dynamicColor); else an ARGB seed
     var roundness by Pref("roundness", 1f)         // corner roundness, 0.4..1.6
 
     // Search
@@ -182,7 +196,14 @@ object Prefs {
             if (!o.has("uiTextScale")) {
                 o.optJSONObject("uiScale")?.let { putFloat("uiTextScale", it.optDouble("v", 1.0).toFloat()) }
             }
+            // A backup from 1.14 or older has its colour as "accent" and "dynamicColor".
+            if (!o.has("colorSource")) {
+                val accent = o.optJSONObject("accent")?.optInt("v") ?: 0
+                if (accent != 0) { putInt("colorSource", 2); putInt("customSeed", accent or 0xFF000000.toInt()) }
+                else putInt("colorSource", if (o.optJSONObject("dynamicColor")?.optBoolean("v", true) != false) 1 else 0)
+            }
             o.keys().forEach { k ->
+                if (k == "accent" || k == "dynamicColor") return@forEach
                 val e = o.optJSONObject(k) ?: return@forEach
                 when (e.optString("t")) {
                     "b" -> putBoolean(k, e.optBoolean("v")); "i" -> putInt(k, e.optInt("v")); "l" -> putLong(k, e.optLong("v"))
