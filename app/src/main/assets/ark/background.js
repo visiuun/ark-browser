@@ -1,6 +1,7 @@
 // Ark helper background page: the parts of the app's work that need extension APIs.
 //  - "which sites have cookies?", used by fire mode to clear everything but fireproofed sites
 //  - hidden elements: per-site CSS registered so it applies before a page draws its first frame
+//  - customised sites: their script is registered so it runs before the page does
 //  - the stylesheet for reading mode
 (() => {
   let tries = 0;
@@ -20,7 +21,8 @@
         const list = (rules[host] || []).filter(s => typeof s === "string" && s && !/[{}]/.test(s));
         if (!list.length || !/^[a-z0-9.-]+$/i.test(host)) continue;
         // One rule per selector: a selector the engine rejects must not take the others down with it.
-        const code = list.map(s => s + "{display:none!important}").join("\n");
+        // Something brought back from Customize site carries ark-show, so it returns without a reload.
+        const code = list.map(s => ":is(" + s + "):not([ark-show]){display:none!important}").join("\n");
         try {
           registered.push(await browser.contentScripts.register({
             matches: ["*://" + host + "/*", "*://*." + host + "/*"],
@@ -30,6 +32,88 @@
       }
     });
   };
+
+  // ---------------------------------------------------------------- customised sites
+  //
+  // The app sends what each site should look like: { all } for the site's own documents and { some }, colours only,
+  // for other sites' frames inside it. A site's data is registered for that site alone and handed over only after
+  // the document itself says who it is: the address a tab is heading for isn't yet the page that is in it.
+  const FILES = ["restyle-zen.js", "restyle-match.js", "restyle-page.js"];
+  // Uses nothing a page could have replaced.
+  const PUT = function (host, all, some) {
+    const above = { proto: null, ...location.ancestorOrigins }; let top, k, i, name = "", inside = false;
+    for (k in above) if (above[k]) top = above[k];
+    const own = host === "*" || location.hostname === host || location.hostname === "www." + host;
+    let data = null;
+    if (top === undefined || host === "*") data = own ? all : null;
+    else {
+      for (i = 0; i < top.length && top[i] !== "/";) i++;
+      for (i += 2; i < top.length && (inside || top[i] !== ":"); i++) {
+        if (top[i] === "[") inside = true;
+        if (top[i] === "]") inside = false;
+        name += top[i];
+      }
+      if (name === host || name === "www." + host) data = own ? all : some;
+    }
+    Object.defineProperty(window, "__arkRestyle", { configurable: true, value: { data } });
+  };
+  // Runs beside the page, not in it: gives a frame its new data if the script is there, or says that it isn't.
+  const SEND = function (host, all, some) {
+    const up = location.ancestorOrigins, at = (o) => { try { return new URL(o).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
+    const top = window === window.top ? location.hostname.replace(/^www\./, "") : up && up.length ? at(up[up.length - 1]) : "";
+    if (host !== "*" && top !== host) return "no";
+    const data = host === "*" || location.hostname.replace(/^www\./, "") === host ? all : some;
+    const there = !document.dispatchEvent(new CustomEvent(data.word, { cancelable: true, detail: JSON.stringify({ op: "set", data }) }));
+    return there || data.off ? "ok" : "missing";
+  };
+  const inject = async (target, d) => {
+    await browser.scripting.executeScript({ target, world: "MAIN", injectImmediately: true, func: PUT, args: [d.host, d.all, d.some] });
+    await browser.scripting.executeScript({ target, world: "MAIN", injectImmediately: true, files: FILES });
+  };
+  const live = async (tabId, d) => {
+    const res = await browser.scripting.executeScript({ target: { tabId, allFrames: true }, injectImmediately: true, func: SEND, args: [d.host, d.all, d.some] });
+    const frameIds = res.filter(r => r && r.result === "missing").map(r => r.frameId);
+    if (frameIds.length) await inject({ tabId, frameIds }, d);
+  };
+  let sites = {}, word = null;
+  const looks = new Map(); // host -> { key, reg }
+  let styling = Promise.resolve();
+  const restyle = (m) => {
+    sites = m.sites || {}; word = m.word;
+    styling = styling.then(async () => {
+      const want = new Map(Object.entries(sites).map(([h, d]) => [h, { d: { ...d, host: h }, not: [] }]));
+      if (m.every) want.set("*", { d: { ...m.every, host: "*" }, not: [...Object.keys(sites), ...(m.not || [])] });
+      for (const [h, l] of looks) if (!want.has(h)) { looks.delete(h); try { await l.reg.unregister(); } catch (e) {} }
+      for (const [h, w] of want) {
+        const key = JSON.stringify(w), old = looks.get(h);
+        if (old && old.key === key) continue;
+        if (!/^(\*|[a-z0-9.-]+)$/i.test(h)) continue;
+        const each = (x) => ["*://" + x + "/*", "*://www." + x + "/*"];
+        try {
+          const reg = await browser.contentScripts.register({
+            matches: h === "*" ? ["<all_urls>"] : each(h),
+            ...(h === "*" && w.not.length ? { excludeMatches: w.not.filter(x => /^[a-z0-9.-]+$/i.test(x)).flatMap(each) } : {}),
+            js: [{ code: "(" + PUT + ")(" + [w.d.host, w.d.all, w.d.some].map(x => JSON.stringify(x)).join(",") + ")" }, ...FILES.map(f => ({ file: "/" + f }))],
+            allFrames: true, matchAboutBlank: false, runAt: "document_start", world: "MAIN",
+          });
+          looks.set(h, { key, reg });
+        } catch (e) { console.error("restyle " + h, e); }
+        if (old) try { await old.reg.unregister(); } catch (e) {}
+      }
+    });
+  };
+  // Other sites' frames inside a customised page: its registration doesn't reach them.
+  browser.webNavigation.onCommitted.addListener(async (d) => {
+    if (!d.frameId || !/^https?:/.test(d.url) || !Object.keys(sites).length) return;
+    try {
+      const strip = (u) => new URL(u).hostname.replace(/^www\./, ""), host = strip((await browser.tabs.get(d.tabId)).url), s = sites[host];
+      if (s && s.some && s.some.filter && strip(d.url) !== host) await inject({ tabId: d.tabId, frameIds: [d.frameId] }, { ...s, host });
+    } catch (e) {}
+  });
+  browser.runtime.onMessage.addListener((m, sender) => {
+    if (m && m.type === "restyle" && sender && sender.tab && m.all) live(sender.tab.id, m).catch(e => console.error("restyle", e));
+    return undefined;
+  });
 
   // ---------------------------------------------------------------- reading mode
   //
@@ -105,6 +189,7 @@
     port.onMessage.addListener(async (m) => {
       if (!m) return;
       if (m.type === "curtain") { curtain(m.rules); return; }
+      if (m.type === "restyle") { restyle(m); return; }
       if (m.type === "fetch") { fetchFor(port, m); return; }
       if (m.type !== "cookieSites") return;
       const sites = new Set();

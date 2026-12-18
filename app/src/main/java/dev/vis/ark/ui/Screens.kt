@@ -91,7 +91,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Saved, Passwords, Ai, Appearance }
+enum class Screen { None, Settings, History, Downloads, Extensions, Saved, Passwords, Ai, Appearance, Sites }
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -118,6 +118,14 @@ internal fun PageDialog(
         onDismissRequest,
         androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) { carried.Into {
+        // A dialog is a window of its own, with its own status bar icons.
+        val view = androidx.compose.ui.platform.LocalView.current
+        val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+        androidx.compose.runtime.SideEffect {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let {
+                androidx.core.view.WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light }
+            }
+        }
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismissRequest) { MIcon(Sym.ArrowBack, "Back".t) }
@@ -443,6 +451,7 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
                             "Free for noncommercial use: PolyForm Noncommercial 1.0.0 + Ark terms, credit required\n\n".t +
                             "Engine: Mozilla GeckoView %s (Firefox)\n".t(org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION) +
                             "UI: Material 3 Expressive\n".t +
+                            "Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n".t +
                             "Data: Open-Meteo, OpenStreetMap Nominatim, Wikipedia, Hacker News, DuckDuckGo suggestions — all free, no accounts.".t,
                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                     )

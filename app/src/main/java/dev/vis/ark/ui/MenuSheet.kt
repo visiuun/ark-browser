@@ -53,7 +53,7 @@ import dev.vis.ark.browser.Tab
 import dev.vis.ark.data.Prefs
 import kotlinx.coroutines.launch
 
-enum class MenuAction { EditUrl, Summarize, Find, Translate, SiteSettings, History, Downloads, Extensions, Settings, PrivateTab, HomeScreen, Pdf, Print, Reader, Hide, Duplicate, Reopen, AddTo, Saved, LockTab, ExitClear }
+enum class MenuAction { EditUrl, Summarize, Find, Translate, SiteSettings, History, Downloads, Extensions, Settings, PrivateTab, HomeScreen, Pdf, Print, Reader, Customize, Duplicate, Reopen, AddTo, Saved, LockTab, ExitClear }
 
 @Composable
 fun MenuSheetContent(tab: Tab?, onAction: (MenuAction) -> Unit, onDismiss: () -> Unit) {
@@ -286,7 +286,7 @@ internal fun menuTools(tab: Tab?, onAction: (MenuAction) -> Unit): LinkedHashMap
         put("pdf", QuickTool(Sym.PictureAsPdf, "PDF", title = "Save as PDF".t) { onAction(MenuAction.Pdf) })
         put("print", QuickTool(Sym.Print, "Print".t) { onAction(MenuAction.Print) })
         put("reader", QuickTool(Sym.Description, "Reader".t, tab?.reader == true) { onAction(MenuAction.Reader) })
-        put("hide", QuickTool(Sym.Block, "Hide".t, title = "Hide part of the page".t) { onAction(MenuAction.Hide) })
+        put("hide", QuickTool(Sym.Palette, "Customize".t, tab != null && dev.vis.ark.browser.Restyler.own(tab)?.active == true, title = "Customize site".t) { onAction(MenuAction.Customize) })
         put("duplicate", QuickTool(Sym.ContentCopy, "Duplicate".t) { onAction(MenuAction.Duplicate) })
         put("reopen", QuickTool(Sym.History, "Reopen".t, title = "Reopen closed tab".t) { onAction(MenuAction.Reopen) })
         put("add", QuickTool(Sym.Bookmark, if (saved) "Saved".t else "Add to…".t, saved) { onAction(MenuAction.AddTo) })

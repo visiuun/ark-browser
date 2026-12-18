@@ -80,6 +80,7 @@ object Fire {
         Downloads.clear()
         Prefs.forgetZoom { isFireproof(it) }
         Prefs.forgetHidden { isFireproof(it) }
+        Restyler.forget { isFireproof(it) }
         Engine.pushCurtain()
         dev.vis.ark.net.Net.clearDisk()
         runCatching { Browser.app.cacheDir.listFiles()?.filter { it.name.startsWith("capture_") }?.forEach { it.delete() } }
@@ -134,13 +135,14 @@ object Fire {
             })
             if (wantSites.isNotEmpty()) ask(port)
             Engine.pushCurtain()
+            Restyler.push()
         }
     }
 
     /** Sends [msg] to the helper extension's background page; false if it hasn't connected yet. */
     fun post(msg: JSONObject): Boolean {
         val p = bgPort ?: return false
-        return runCatching { p.postMessage(msg) }.isSuccess
+        return runCatching { p.postMessage(msg) }.onFailure { android.util.Log.w("Ark", "Message ${msg.optString("type")} not sent", it) }.isSuccess
     }
 
     private fun ask(port: WebExtension.Port) { runCatching { port.postMessage(JSONObject().put("type", "cookieSites")) } }

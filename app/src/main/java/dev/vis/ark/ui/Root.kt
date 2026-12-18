@@ -82,12 +82,18 @@ fun ArkRoot(activity: MainActivity) {
     var screen by remember { mutableStateOf(Screen.None) }
     var switcher by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
+    // Customize site: for the tab it was opened on, and only while that tab shows the same site.
+    var customizing by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var gecko by remember { mutableStateOf<GeckoView?>(null) }
     val tab = Browser.current
     val dark = isAppDark()
     val ime = WindowInsets.isImeVisible
     val snackHost = remember { SnackbarHostState() }
     if (sheet != null) lastSheet = sheet
+    LaunchedEffect(tab?.id, tab?.host, switcher, screen) { customizing?.let { if (switcher || screen != Screen.None || it.first != tab?.id || it.second != tab.host) customizing = null } }
+    LaunchedEffect(cs) { kotlinx.coroutines.delay(500); dev.vis.ark.browser.Restyler.theme(cs) }
+    LaunchedEffect(Prefs.themeMode, Prefs.colorSource, Prefs.customSeed, Prefs.paletteStyle, Prefs.oled, dark) { LaunchLook.apply(activity) }
+    LaunchedEffect(Prefs.fontStyle, Prefs.fontRounded, Prefs.readingFont) { dev.vis.ark.browser.Restyler.changed() }
 
     // Intents asking for the search sheet (launcher shortcut, assist, …)
     LaunchedEffect(MainActivity.pendingSearch) {
@@ -146,7 +152,7 @@ fun ArkRoot(activity: MainActivity) {
     }
     LaunchedEffect(Downloads.active.size) { if (Downloads.active.isNotEmpty()) activity.askNotificationsOnce() }
 
-    val statusColor = if (tab != null && screen == Screen.None && !switcher && !tab.reader) tab.themeColor ?: cs.surfaceContainer else cs.surface
+    val statusColor = if (tab != null && screen == Screen.None && !switcher && !tab.reader && !dev.vis.ark.browser.Restyler.matches(tab)) tab.themeColor ?: cs.surfaceContainer else cs.surface
     SideEffect {
         val c = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         c.isAppearanceLightStatusBars = if (switcher || screen != Screen.None || tab == null) !dark else statusColor.luminance() > 0.5f
@@ -204,7 +210,7 @@ fun ArkRoot(activity: MainActivity) {
             }
             MenuAction.Print -> { sheet = null; runCatching { t?.session?.printPageContent() }.onFailure { Browser.host?.snack("Printing isn't available".t) } }
             MenuAction.Reader -> { sheet = null; t?.let { Browser.toggleReader(it, cs.surface.toArgb(), cs.onSurface.toArgb(), cs.primary.toArgb()) } }
-            MenuAction.Hide -> { sheet = null; t?.let { Browser.pickElement(it, cs.inverseSurface.toArgb(), cs.inverseOnSurface.toArgb(), cs.primary.toArgb(), cs.onPrimary.toArgb()) } }
+            MenuAction.Customize -> { sheet = null; if (t != null && t.url.startsWith("http") && t.port != null) customizing = t.id to t.host else Browser.host?.snack("This page can't be customized".t) }
             MenuAction.Duplicate -> { sheet = null; t?.let { Browser.duplicate(it) } }
             MenuAction.Reopen -> { sheet = null; Browser.reopenLast() }
             MenuAction.AddTo -> sheet = if (t != null) Sheet.AddTo else null
@@ -445,6 +451,13 @@ fun ArkRoot(activity: MainActivity) {
             }
         }
 
+        // ---- Customize site: steps aside while something is being picked on the page
+        CustomizePanel(
+            tab, customizing != null && tab?.picking != true && sheet == null && !handover,
+            onPick = { mode -> tab?.let { Browser.pickElement(it, mode, cs.inverseSurface.toArgb(), cs.inverseOnSurface.toArgb(), cs.primary.toArgb(), cs.onPrimary.toArgb()) } },
+            onClose = { customizing = null },
+        )
+
         // ---- Long-press context menu
         val ctxReq = Browser.prompts.firstOrNull() as? Req.Context
         var lastCtx by remember { mutableStateOf<Req.Context?>(null) }
@@ -470,7 +483,8 @@ fun ArkRoot(activity: MainActivity) {
                 Screen.Saved -> SavedScreen(activity, onBack = { screen = Screen.None })
                 Screen.Passwords -> PasswordsScreen(activity, onBack = { screen = Screen.Settings })
                 Screen.Ai -> AiProviderScreen(onBack = { screen = Screen.Settings })
-                Screen.Appearance -> AppearanceScreen(onBack = { screen = Screen.Settings })
+                Screen.Appearance -> AppearanceScreen(onBack = { screen = Screen.Settings }, onSites = { screen = Screen.Sites })
+                Screen.Sites -> CustomizedSitesScreen(onBack = { screen = Screen.Appearance }, onOpenSite = { screen = Screen.None; Browser.newTab("https://$it") })
             }
         }
 

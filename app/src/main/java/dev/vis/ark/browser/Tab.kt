@@ -108,7 +108,7 @@ class Tab(
     val favicon: String? get() = iconUrl ?: host.takeIf { it.isNotBlank() }?.let { Net.faviconFor(it) }
     val isSecure get() = security?.isSecure == true
 
-    fun send(msg: JSONObject) { runCatching { port?.postMessage(msg) } }
+    fun send(msg: JSONObject) { runCatching { port?.postMessage(msg) }.onFailure { android.util.Log.w("Ark", "Message ${msg.optString("type")} not sent", it) } }
 
     /** Ask the content script for the page's visible text (fallback for page extraction). */
     fun requestText(cb: (JSONObject) -> Unit): Boolean {
@@ -135,6 +135,8 @@ class Tab(
             "readerSize" -> Prefs.readerSize = o.optInt("size", 100).coerceIn(70, 180)
             "picker" -> picking = o.optBoolean("on")
             "hidden" -> Browser.elementHidden(this, o.optString("selector"))
+            "focused" -> o.optString("selector").takeIf(dev.vis.ark.data.Look::safe)?.let { s -> Restyler.set(this, (Restyler.of(this) ?: dev.vis.ark.data.Look()).copy(focus = listOf(s))) }
+            "measured" -> Restyler.measured(this, o.optString("roles"))
         }
     }
 

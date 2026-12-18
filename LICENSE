@@ -235,6 +235,9 @@ license; nothing in Parts 1 and 2 restricts your rights to these components.
   - Dark Reader, bundled unmodified to darken websites     MIT
       Dark Reader Ltd and contributors.
       Source: https://github.com/darkreader/darkreader
+  - Customize site: restyle code by meowarex, with parts   MPL 2.0
+      from Zen Browser, in the files that say so at the top.
+      https://git.cafe/meowarex, https://github.com/zen-browser/desktop
   - Material Symbols (icons)                               Apache 2.0
       Google, https://github.com/google/material-design-icons
   - Google Sans Flex, Lexend, OpenDyslexic (fonts)         SIL OFL 1.1

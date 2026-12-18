@@ -56,7 +56,8 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 | **Profiles** | Separate tabs, history, cookies and sign-ins for work, home, school…, each with an optional lock |
 | **Languages** | 17 languages. Ark follows your phone's language, or pick one in Settings › Appearance |
 | **Web apps** | Install sites as apps with their own icon and window |
-| **Reader tools** | Reading mode, Listen (read aloud), hide elements for good, translate on device |
+| **Reader tools** | Reading mode, Listen (read aloud), translate on device |
+| **Customize site** | Any website in Ark's own theme, tinted, or with light and dark swapped; its font, letters and zoom; hide parts of it for good |
 | **Themes** | Material You or any colour in three palette styles, a choice of fonts, adjustable interface size and corners, OLED black, dark mode for every site |
 | **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock, profile locks |
 | **Encrypted backup** | Everything important in one password-protected file |
@@ -67,7 +68,7 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 The chrome is deliberately identical to Arc Search: a three-button bottom bar (tabs · new tab · menu), the same rounded menu sheet that slides up with a URL pill and a row of big action tiles, and the same full-screen new-tab search with pinned sites. The difference is underneath: it's a full browser.
 
 - **Bottom bar**: tap for tabs, new tab and the menu. Swipe up for the menu, swipe left/right to flick between tabs, long-press for a private tab. Optionally slides out of the way while you scroll down a page and comes back when you scroll up (Settings › Appearance). What each swipe and long-press does can be changed in Settings › Menu & gestures.
-- **Menu sheet**: Summarize · Pin · Find · Share across the top, then Translate, Zoom, Desktop Site and Site Settings. Scroll down (or tap **More**) for History, Downloads, Add-ons, Settings, Private, Install (or Home screen), PDF, Print, Reader, Hide, Duplicate and Reopen, and a button for each add-on that opens its panel. Hold the reload button to reload without the cache; hold the link button to copy the address without its tracking tags. Settings › Customise menu moves or removes any of them.
+- **Menu sheet**: Summarize · Pin · Find · Share across the top, then Translate, Zoom, Desktop Site and Site Settings. Scroll down (or tap **More**) for History, Downloads, Add-ons, Settings, Private, Install (or Home screen), PDF, Print, Reader, Customize, Duplicate and Reopen, and a button for each add-on that opens its panel. Hold the reload button to reload without the cache; hold the link button to copy the address without its tracking tags. Settings › Customise menu moves or removes any of them.
 - **Tab switcher**: a swipeable card deck with page previews, plus a grid view, a search across open tabs, your spaces along the top, a button that reopens the tab you just closed, and a separate private space. Show tabs as cards, a grid or a compact list, grouped by site if you like. Hold a tab to pin it (Clear leaves pinned tabs alone), bookmark it, move it or close its neighbours. Its controls can sit at the bottom, within reach of your thumb.
 - **One field**: type an address or a few words. Ark finishes addresses from your own history as you type, and offers open tabs, history, suggestions and *Browse for me* underneath.
 
@@ -112,7 +113,12 @@ When a site has a web app manifest, the menu offers **Install** instead of the p
 
 - **Reading mode**: the article alone, in Ark's own colours, with the text size you like. Menu › More › Reader; Back or the × leaves it.
 - **Listen**: in reading mode, tap **Listen** to have the article read aloud with your phone's own text-to-speech voice. Lock-screen, notification, headset and watch controls work; it pauses for calls and other audio and stops when you leave the page.
-- **Hide anything, for good**: Menu › More › Hide, tap a cookie banner, a newsletter box or a rail of "related" links, check the outline (Wider selects more), then Hide. It stays hidden on that site on every later visit, before the page draws. Site Settings shows what is hidden and brings it back.
+- **Customize site**: Menu › More › Customize changes how one website looks, live while you watch.
+  - **Colours**: *Match Ark* puts the site in Ark's own theme, light or dark like Ark. *Tint* leans it towards a colour you pick. *Swap light and dark* does just that. Photos and videos are never recoloured.
+  - **Text**: Ark's font, Lexend, OpenDyslexic, serif or monospace, capitals or small letters, and zoom.
+  - **Hide something, for good**: tap a cookie banner, a newsletter box or a rail of "related" links, check the outline (Wider takes what it sits in, Similar takes everything like it), then Hide. It stays hidden on every later visit, before the page draws. Or show only one thing.
+  - **Custom CSS**, and looks you can copy to another site or send to someone.
+  - For every website at once: Settings › Customise appearance › Colours of every website.
 - **Reopen and duplicate**: a closed tab comes back with its back/forward history, from the Undo note, the tab switcher, Menu › More › Reopen, or the Recently closed list in History. Duplicate opens a second tab on the same page with the same history.
 - **Bookmarks and reading list**: Menu › More › Add to… keeps a page in a bookmark folder or on your reading list. Both are searchable, show up while you type in Search, and bookmarks import from and export to the bookmarks file every other browser uses.
 - **Lock to one tab**: Menu › More › Lock tab before you hand someone your phone. Only that page works until you unlock Ark with your fingerprint, face or screen lock.
@@ -141,7 +147,7 @@ Two home-screen **widgets** come with Ark: a search bar (with a private-tab butt
 Built on Google's Material 3 Expressive: connected button groups, spring motion, expressive shapes, wavy progress. **Settings › Customise appearance** has a screen of its own:
 
 - **Colour**: your wallpaper's colours (Material You, Android 12+), Ark pink, one of twelve presets, or any colour you mix from hue, saturation and brightness or type as a hex code, with a live preview. **Palette style** makes Ark's own and custom themes balanced, vibrant or expressive.
-- **Text**: the phone's own font, or Google Sans Flex as it is, **Chunky** or **Tall**, with sharp or rounded edges. **Lexend** and **OpenDyslexic** are there for easier reading. Websites keep their own fonts.
+- **Text**: the phone's own font, or Google Sans Flex as it is, **Chunky** or **Tall**, with sharp or rounded edges. **Lexend** and **OpenDyslexic** are there for easier reading. Websites keep their own fonts unless they match Ark.
 - **Card style**: the home page's cards filled, outlined or plain.
 - **Effects**: bouncy Material Expressive motion or the calmer standard one, and haptic feedback on or off.
 - **Interface size and text size** can be adjusted independently from 75% to 125%. Try 75% for a compact layout with 100% text. Website text size and Android's display settings stay separate.
@@ -232,6 +238,7 @@ Requires JDK 17 and the Android SDK (compileSdk 37). Release signing is read fro
 - [Mozilla GeckoView](https://mozilla.github.io/geckoview/): the Firefox web engine (MPL 2.0)
 - [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill: bundled ad blocker (GPL 3.0)
 - [Dark Reader](https://github.com/darkreader/darkreader): bundled website darkening (MIT)
+- Customize site: restyle code by [meowarex](https://git.cafe/meowarex), with parts from [Zen Browser](https://github.com/zen-browser/desktop) (MPL 2.0; the files say so at the top)
 - [Material Symbols](https://fonts.google.com/icons): icons (Apache 2.0)
 - Fonts: [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), [Lexend](https://www.lexend.com) and [OpenDyslexic](https://opendyslexic.org) (SIL Open Font License)
 - [material-color-utilities](https://github.com/jordond/MaterialKolor): colour schemes from one colour (Apache 2.0)
@@ -245,6 +252,6 @@ Ark is **free for noncommercial use, and credit is mandatory**: [PolyForm Noncom
 - **You must** credit "Based on Ark by visiuun" with a link to this repo, both inside your app and wherever you offer it, and keep the license with every copy.
 - **You can't**, without written permission: sell it, add ads or paid placements, monetize user data, ship it in a for-profit product, or pass a fork off as Ark.
 
-Releases before 1.5.0 were published under CC BY-NC 4.0. Bundled components (GeckoView, uBlock Origin, Dark Reader, Material Symbols, the fonts, material-color-utilities) keep their own licenses, listed in [LICENSE](LICENSE).
+Releases before 1.5.0 were published under CC BY-NC 4.0. Bundled components (GeckoView, uBlock Origin, Dark Reader, the Customize site code from Zen Browser, Material Symbols, the fonts, material-color-utilities) keep their own licenses, listed in [LICENSE](LICENSE).
 
 Not affiliated with The Browser Company or Arc. "Arc" is referenced only to describe the layout this app reproduces.

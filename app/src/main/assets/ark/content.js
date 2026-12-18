@@ -144,6 +144,7 @@
   // Elements Ark draws over the page start from a clean slate, so the page's own CSS can't restyle them.
   const make = (tag, styles, text) => {
     const el = document.createElement(tag);
+    el.setAttribute("ark-ui", ""); // Customize site leaves these alone.
     el.style.setProperty("all", "initial", "important");
     for (const k in styles) el.style.setProperty(k, styles[k], "important");
     if (text) el.textContent = text;
@@ -254,9 +255,10 @@
 
   // ---------------------------------------------------------------- hide an element for good
   //
-  // Tap something (a cookie banner, a newsletter box, a "related" rail), check the outline, press Hide. The
-  // selector goes to the app, which keeps it for the site; from the next visit on it is injected as CSS
-  // before the page draws, so the thing never appears at all.
+  // Tap something (a cookie banner, a newsletter box, a "related" rail), check the outline, press Hide. Wider takes
+  // what it sits in; Similar takes everything like it, a step looser with each tap. The selector goes to the app,
+  // which keeps it for the site; from the next visit on it is injected as CSS before the page draws, so the thing
+  // never appears at all. The same picker chooses the one thing to show on its own (mode "focus").
 
   let picker = null;
 
@@ -288,7 +290,7 @@
 
   const stopPicker = () => {
     if (!picker) return;
-    picker.box.remove(); picker.bar.remove();
+    picker.clear(); picker.bar.remove();
     document.removeEventListener("click", picker.onClick, true);
     window.removeEventListener("scroll", picker.onScroll, true);
     picker = null;
@@ -300,66 +302,95 @@
     // Colours come from the app's scheme (the bar is an inverse surface, like a snackbar).
     const ACCENT = (m && m.accent) || "#8e3f63", ON_ACCENT = (m && m.onAccent) || "#ffffff";
     const BAR = (m && m.bar) || "#372e31", ON_BAR = (m && m.onBar) || "#fdedef";
-    const box = make("div", {
+    const focus = m && m.mode === "focus";
+    const outline = () => make("div", {
       position: "fixed", "z-index": TOP, "pointer-events": "none", display: "none", "box-sizing": "border-box",
       border: "2px solid " + ACCENT, background: "color-mix(in srgb, " + ACCENT + " 20%, transparent)", "border-radius": "8px",
     });
     const bar = make("div", {
-      position: "fixed", "z-index": "2147483647", left: "50%", bottom: "28px", transform: "translateX(-50%)", display: "flex", gap: "8px",
-      padding: "8px", "border-radius": "32px", background: BAR, "box-shadow": "0 6px 24px rgba(0,0,0,.4)", "align-items": "center",
+      position: "fixed", "z-index": "2147483647", left: "12px", right: "12px", bottom: "28px", margin: "0 auto", width: "fit-content", "max-width": "calc(100% - 24px)", display: "flex", "flex-wrap": "wrap", gap: "8px",
+      padding: "8px", "border-radius": "32px", "box-sizing": "border-box", background: BAR, "box-shadow": "0 6px 24px rgba(0,0,0,.4)", "align-items": "center",
       "font-family": "system-ui, sans-serif", "white-space": "nowrap",
     });
     const pill = (label, bg, fg) => make("div", {
       display: "flex", "align-items": "center", "justify-content": "center", "box-sizing": "border-box", "min-height": "48px", "min-width": "48px",
-      padding: "0 20px", "border-radius": "24px", background: bg, color: fg,
+      padding: "0 14px", "border-radius": "24px", background: bg, color: fg,
       "font-family": "system-ui, sans-serif", "font-size": "15px", "font-weight": "600", "line-height": "1", cursor: "pointer",
     }, label);
-    const hint = make("div", { display: "block", padding: "12px 12px", color: ON_BAR, "font-family": "system-ui, sans-serif", "font-size": "15px", "line-height": "1" }, L.hint || "Tap what to hide");
+    const hint = make("div", { display: "block", flex: "1 1 0", "min-width": "min-content", padding: "8px 8px 8px 14px", color: ON_BAR, "font-family": "system-ui, sans-serif", "font-size": "15px", "line-height": "1.3", "white-space": "normal" }, L.hint || "Tap what to hide");
     const quiet = "color-mix(in srgb, " + ON_BAR + " 16%, " + BAR + ")";
-    const cancel = pill(L.cancel || "Cancel", quiet, ON_BAR);
+    // A cross: next to three words in some languages there is no room for a fourth.
+    const cancel = pill("", quiet, ON_BAR);
+    cancel.setAttribute("aria-label", L.cancel || "Cancel"); cancel.style.setProperty("padding", "0", "important");
+    for (const turn of ["45deg", "-45deg"]) cancel.append(make("div", { display: "block", width: "18px", height: "2px", margin: "0 -9px", "border-radius": "1px", background: ON_BAR, transform: "rotate(" + turn + ")" }));
     const wider = pill(L.wider || "Wider", quiet, ON_BAR);
+    const similar = pill(L.similar || "Similar", quiet, ON_BAR);
     const hide = pill(L.hide || "Hide", ACCENT, ON_ACCENT);
-    for (const b of [cancel, wider, hide]) b.setAttribute("role", "button");
-    wider.style.setProperty("display", "none", "important"); hide.style.setProperty("display", "none", "important");
-    bar.append(hint, cancel, wider, hide);
+    for (const b of [cancel, wider, similar, hide]) { b.setAttribute("role", "button"); b.style.setProperty("flex", b === cancel ? "0 0 48px" : "1 0 auto", "important"); }
+    for (const b of [wider, similar, hide]) b.style.setProperty("display", "none", "important");
+    bar.append(hint, cancel, wider, similar, hide);
 
-    let target = null;
-    const show = (el) => {
-      target = el;
-      const r = el.getBoundingClientRect();
-      box.style.setProperty("display", "block", "important");
-      box.style.setProperty("left", r.left + "px", "important"); box.style.setProperty("top", r.top + "px", "important");
-      box.style.setProperty("width", r.width + "px", "important"); box.style.setProperty("height", r.height + "px", "important");
+    let target = null, level = 0, steps = [], boxes = [];
+    const clear = () => { for (const b of boxes) b.remove(); boxes = []; };
+    const all = () => { try { return level ? [...document.querySelectorAll(steps[level - 1])] : [target]; } catch (e) { return [target]; } };
+    // The steps that mean something here: each takes more than the one before, and none takes the page itself.
+    const plan = () => {
+      steps = []; if (focus) return;
+      let last = 1; const page = Math.max(document.documentElement.scrollHeight, innerHeight) * innerWidth * 0.8;
+      for (const s of arkAlike(target, selectorFor)) {
+        if (!s) continue;
+        let hit; try { hit = [...document.querySelectorAll(s)]; } catch (e) { continue; }
+        if (hit.length <= last || !hit.includes(target) || hit.some(e => e === document.body || e === document.documentElement || bar.contains(e))) continue;
+        let area = 0; for (const e of hit) { const r = e.getBoundingClientRect(); area += r.width * r.height; }
+        if (area > page) continue;
+        steps.push(s); last = hit.length;
+      }
+    };
+    const draw = () => {
+      clear();
+      for (const el of all().slice(0, 200)) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight || !r.width) continue;
+        const box = outline();
+        for (const [k, v] of [["display", "block"], ["left", r.left + "px"], ["top", r.top + "px"], ["width", r.width + "px"], ["height", r.height + "px"]]) box.style.setProperty(k, v, "important");
+        boxes.push(box); document.documentElement.append(box);
+      }
       hint.style.setProperty("display", "none", "important");
       wider.style.setProperty("display", "flex", "important"); hide.style.setProperty("display", "flex", "important");
+      similar.style.setProperty("display", steps.length ? "flex" : "none", "important");
+      similar.textContent = (L.similar || "Similar") + (level ? " · " + all().length : "");
     };
+    const show = (el) => { target = el; level = 0; plan(); draw(); };
     const onClick = (e) => {
       if (bar.contains(e.target)) return;
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
       const el = document.elementFromPoint(e.clientX, e.clientY);
-      if (!el || el === document.documentElement || el === document.body || el === box) return;
+      if (!el || el === document.documentElement || el === document.body) return;
       show(el);
     };
-    const onScroll = () => { if (target) show(target); };
+    const onScroll = () => { if (target) draw(); };
     const press = (el, action) => el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); action(); });
     press(cancel, stopPicker);
     press(wider, () => { const p = target && target.parentElement; if (p && p !== document.body && p !== document.documentElement) show(p); });
+    press(similar, () => { level = (level + 1) % (steps.length + 1); draw(); });
     press(hide, () => {
       if (!target) return;
-      const selector = selectorFor(target);
-      target.style.setProperty("display", "none", "important");
+      const selector = level ? steps[level - 1] : selectorFor(target);
+      if (!focus) for (const el of all()) el.style.setProperty("display", "none", "important");
       stopPicker();
-      if (selector) port.postMessage({ type: "hidden", selector });
+      if (selector) port.postMessage({ type: focus ? "focused" : "hidden", selector });
     });
 
     document.addEventListener("click", onClick, true);
     window.addEventListener("scroll", onScroll, true);
-    document.documentElement.append(box, bar);
-    picker = { box, bar, onClick, onScroll };
+    document.documentElement.append(bar);
+    picker = { clear, bar, onClick, onScroll };
     port.postMessage({ type: "picker", on: true });
   };
 
   // ---------------------------------------------------------------- messages from the app
+
+  let listening = null;
 
   port.onMessage.addListener((m) => {
     if (!m || !m.type) return;
@@ -375,6 +406,16 @@
       if (reader) closeReader(); else openReader(m);
     } else if (m.type === "pick") {
       if (picker) stopPicker(); else startPicker(m);
+    } else if (m.type === "show") {
+      // Hidden before, wanted back: without a reload.
+      try { for (const el of document.querySelectorAll(m.selector)) { el.style.removeProperty("display"); el.setAttribute("ark-show", ""); } } catch (e) {}
+    } else if (m.type === "restyle") {
+      // Customize site. What the page measured comes back as an event only this pair knows the name of.
+      if (m.all && m.all.word && m.all.word !== listening) {
+        listening = m.all.word;
+        document.addEventListener(listening + "r", (e) => { if (typeof e.detail === "string" && e.detail.length <= 8000) port.postMessage({ type: "measured", roles: e.detail }); });
+      }
+      if (!m.listen) browser.runtime.sendMessage(m).catch(() => {});
     }
   });
 

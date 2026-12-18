@@ -513,21 +513,11 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
         }
 
         if (!tab.private && site.isNotBlank()) {
-            @Suppress("UNUSED_VARIABLE") val changed = dev.vis.ark.data.Prefs.hiddenVersion.intValue
-            val hidden = dev.vis.ark.data.Prefs.hiddenFor(tab.host)
-            val rows = if (hidden.isEmpty()) 1 else 2
             SectionLabel("This site".t)
             ToggleRow(
-                "Keep %s awake".t(site), dev.vis.ark.data.Prefs.isAwake(site), 0, rows,
+                "Keep %s awake".t(site), dev.vis.ark.data.Prefs.isAwake(site), 0, 1,
                 "Its tabs are never put to sleep, so it stays live in the background (chat, music, a dashboard). Uses more memory.".t,
             ) { on -> dev.vis.ark.data.Prefs.setAwake(site, on) }
-            if (hidden.isNotEmpty()) ClickRow(
-                if (hidden.size == 1) "1 hidden element".t else "%s hidden elements".t(hidden.size), "Tap to show everything on %s again".t(tab.host), 1, rows,
-            ) {
-                dev.vis.ark.data.Prefs.clearHidden(tab.host); Engine.pushCurtain(); tab.session?.reload()
-                Browser.host?.snack("Showing everything on %s again".t(tab.host))
-                onDone()
-            }
         }
 
         // Parts of this site that can be switched off for good (YouTube's Shorts, recommendations…).

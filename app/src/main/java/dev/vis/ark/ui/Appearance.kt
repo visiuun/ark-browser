@@ -89,15 +89,17 @@ private val PresetShapes: List<RoundedPolygon> = listOf(
 
 /** Settings › Appearance: theme, colours, font, layout, effects and how websites look. */
 @Composable
-fun AppearanceScreen(onBack: () -> Unit) {
+fun AppearanceScreen(onBack: () -> Unit, onSites: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val view = LocalView.current
     fun tick() = haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     fun flip(on: Boolean) = haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
     fun apply() = Engine.applySettings()
     var customOpen by remember { mutableStateOf(false) }
+    var webColourOpen by remember { mutableStateOf(false) }
     val wallpaper = Build.VERSION.SDK_INT >= 31
     val source = colorSource()
+    val webRows = if (Prefs.webLook == 2) 6 else 5
 
     FullScreen("Appearance".t, onBack) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp), modifier = Modifier.navigationBarsPadding()) {
@@ -126,7 +128,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
                     },
                 ) { tick(); Prefs.colorSource = sources[it] }
             }
-            item { PresetRow(source, 1, 4) { tick(); Prefs.customSeed = it; Prefs.colorSource = 2 } }
+            item { PresetRow(if (source == 2) Prefs.customSeed else null, 1, 4) { tick(); Prefs.customSeed = it; Prefs.colorSource = 2 } }
             item {
                 LookAction(
                     "Custom colour…".t, "#%06X".format(Prefs.customSeed and 0xFFFFFF), Sym.Colorize, MaterialShapes.Gem, 2, 4,
@@ -219,24 +221,46 @@ fun AppearanceScreen(onBack: () -> Unit) {
             item { SectionLabel("Websites".t) }
             item {
                 LookChoice(
-                    "Theme".t, Sym.Public, MaterialShapes.Cookie7Sided, 0, 3, listOf("Auto".t, "Light".t, "Dark".t), Prefs.webTheme,
+                    "Theme".t, Sym.Public, MaterialShapes.Cookie7Sided, 0, webRows, listOf("Auto".t, "Light".t, "Dark".t), Prefs.webTheme,
                 ) { tick(); Prefs.webTheme = it; apply() }
+            }
+            item {
+                LookChoice(
+                    "Colours of every website".t, Sym.Palette, MaterialShapes.SoftBurst, 1, webRows, listOf("Their own".t, "Match Ark".t, "Tint".t), Prefs.webLook,
+                    subtitle = "A site you customize from the menu keeps its own look".t,
+                ) { tick(); Prefs.webLook = it; dev.vis.ark.browser.Restyler.changed() }
+            }
+            if (Prefs.webLook == 2) item {
+                LookAction(
+                    "Website colour".t, "#%06X".format(Prefs.webLookColour and 0xFFFFFF), Sym.Colorize, MaterialShapes.Gem, 2, webRows,
+                    trailing = { Box(Modifier.size(28.dp).clip(CircleShape).background(Color(Prefs.webLookColour))) },
+                ) { webColourOpen = true }
             }
             item {
                 LookSwitch(
                     "Darken every site".t, "Sites without a dark mode turn dark too while websites are dark. Uses Dark Reader, built in.".t,
-                    Sym.Tonality, MaterialShapes.Pentagon, 1, 3, Prefs.darkenSites,
+                    Sym.Tonality, MaterialShapes.Pentagon, webRows - 3, webRows, Prefs.darkenSites,
                 ) { flip(it); Prefs.darkenSites = it; Engine.applyDarkReader() }
             }
             item {
                 LookSlider(
-                    "Website text size".t, Sym.TextIncrease, MaterialShapes.Gem, 2, 3, Prefs.fontScale, 0.7f..1.8f, step = 0.05f,
+                    "Website text size".t, Sym.TextIncrease, MaterialShapes.Gem, webRows - 2, webRows, Prefs.fontScale, 0.7f..1.8f, step = 0.05f,
                     onRelease = true,
                 ) { Prefs.fontScale = it; apply() }
+            }
+            item {
+                val n = dev.vis.ark.data.Looks.all.size
+                LookAction(
+                    "Customized sites".t, if (n == 0) "None yet".t else if (n == 1) "1 site".t else "%s sites".t(n), Sym.Colorize, MaterialShapes.Flower, webRows - 1, webRows, trailing = {},
+                    onClick = onSites,
+                )
             }
         }
     }
 
+    if (webColourOpen) CustomColorDialog(Prefs.webLookColour, onDismiss = { webColourOpen = false }, theme = false) { c ->
+        webColourOpen = false; Prefs.webLookColour = c; dev.vis.ark.browser.Restyler.changed()
+    }
     if (customOpen) CustomColorDialog(Prefs.customSeed, onDismiss = { customOpen = false }) { c ->
         customOpen = false
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -248,7 +272,7 @@ fun AppearanceScreen(onBack: () -> Unit) {
 
 /** An icon in one of the Material Expressive shapes, leading a row. */
 @Composable
-private fun Badge(icon: String, shape: RoundedPolygon, enabled: Boolean = true) {
+internal fun Badge(icon: String, shape: RoundedPolygon, enabled: Boolean = true) {
     val cs = MaterialTheme.colorScheme
     Box(
         Modifier.size(40.dp).clip(shape.toShape()).background(cs.secondaryContainer.copy(alpha = if (enabled) 1f else 0.5f)),
@@ -258,7 +282,7 @@ private fun Badge(icon: String, shape: RoundedPolygon, enabled: Boolean = true) 
 }
 
 @Composable
-private fun RowText(title: String, subtitle: String?, enabled: Boolean = true, modifier: Modifier = Modifier) {
+internal fun RowText(title: String, subtitle: String?, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Column(modifier) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = cs.onSurface.copy(alpha = if (enabled) 1f else 0.38f))
@@ -267,7 +291,7 @@ private fun RowText(title: String, subtitle: String?, enabled: Boolean = true, m
 }
 
 @Composable
-private fun LookSurface(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun LookSurface(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         shape = segmentShape(index, count), color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).then(modifier),
@@ -276,7 +300,7 @@ private fun LookSurface(index: Int, count: Int, modifier: Modifier = Modifier, c
 
 /** A setting with a few choices, as a connected button group. */
 @Composable
-private fun LookChoice(
+internal fun LookChoice(
     title: String, icon: String, shape: RoundedPolygon, index: Int, count: Int, options: List<String>, selected: Int,
     subtitle: String? = null, enabled: Boolean = true, onSelect: (Int) -> Unit,
 ) {
@@ -309,7 +333,7 @@ private fun LookChoice(
 }
 
 @Composable
-private fun LookSwitch(
+internal fun LookSwitch(
     title: String, subtitle: String?, icon: String, shape: RoundedPolygon, index: Int, count: Int, checked: Boolean, onChange: (Boolean) -> Unit,
 ) {
     LookSurface(index, count, Modifier.clip(segmentShape(index, count)).toggleable(checked, role = Role.Switch, onValueChange = onChange)) {
@@ -324,7 +348,7 @@ private fun LookSwitch(
 
 /** A row that opens something, with what it's set to at its end. */
 @Composable
-private fun LookAction(
+internal fun LookAction(
     title: String, subtitle: String?, icon: String, shape: RoundedPolygon, index: Int, count: Int,
     trailing: @Composable () -> Unit, onClick: () -> Unit,
 ) {
@@ -343,13 +367,13 @@ private fun LookAction(
 
 /**
  * A slider that moves in [step]s (with a mark for each when [ticks]), its value in percent beside the title, and
- * Reset once it's off 100%. With [onRelease] the setting is written when the finger lifts, so a slider that
+ * Reset once it's off [reset]. With [onRelease] the setting is written when the finger lifts, so a slider that
  * resizes the interface stays under the finger.
  */
 @Composable
-private fun LookSlider(
+internal fun LookSlider(
     title: String, icon: String, shape: RoundedPolygon, index: Int, count: Int, value: Float, range: ClosedFloatingPointRange<Float>,
-    step: Float, ticks: Boolean = false, caption: String? = null, onRelease: Boolean = false, onChange: (Float) -> Unit,
+    step: Float, ticks: Boolean = false, caption: String? = null, onRelease: Boolean = false, reset: Float = 1f, onChange: (Float) -> Unit,
 ) {
     var shown by remember(value) { mutableFloatStateOf(value) }
     val label = "${Math.round(shown * 100)}%"
@@ -368,7 +392,7 @@ private fun LookSlider(
                     valueRange = range, steps = if (ticks) Math.round((range.endInclusive - range.start) / step) - 1 else 0,
                     modifier = Modifier.weight(1f).semantics { contentDescription = "$title, $label" },
                 )
-                if (Math.round(value * 100) != 100) TextButton(onClick = { onChange(1f) }) { Text("Reset".t) }
+                if (Math.round(value * 100) != Math.round(reset * 100)) TextButton(onClick = { onChange(reset) }) { Text("Reset".t) }
             }
             if (caption != null) Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -377,9 +401,12 @@ private fun LookSlider(
 
 // ------------------------------------------------------------------ colour
 
+/** The same colour, give or take the rounding of keeping it as hue, saturation and brightness. */
+private fun near(a: Int, b: Int) = listOf(16, 8, 0).all { kotlin.math.abs((a shr it and 255) - (b shr it and 255)) <= 2 }
+
 /** Twelve preset colours, each in its own Material Expressive shape. */
 @Composable
-private fun PresetRow(source: Int, index: Int, count: Int, onPick: (Int) -> Unit) {
+internal fun PresetRow(picked: Int?, index: Int, count: Int, onPick: (Int) -> Unit) {
     LookSurface(index, count) {
         Column(Modifier.padding(16.dp)) {
             Text("Preset colours".t, style = MaterialTheme.typography.titleMedium)
@@ -390,7 +417,7 @@ private fun PresetRow(source: Int, index: Int, count: Int, onPick: (Int) -> Unit
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     colours.forEachIndexed { i, argb ->
                         val c = Color(argb)
-                        val selected = source == 2 && (Prefs.customSeed and 0xFFFFFF) == (argb and 0xFFFFFF)
+                        val selected = picked != null && near(picked, argb)
                         val s by animateFloatAsState(if (selected) 1.12f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "preset")
                         val name = "Colour".t + " #%06X".format(argb and 0xFFFFFF)
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -449,7 +476,7 @@ private fun FontSample(index: Int, count: Int) {
 
 /** Hue, saturation and brightness sliders with a hex field, and a live preview of the theme the colour makes. */
 @Composable
-private fun CustomColorDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+internal fun CustomColorDialog(initial: Int, onDismiss: () -> Unit, theme: Boolean = true, onPick: (Int) -> Unit) {
     val ctx = LocalContext.current
     val dark = isAppDark()
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
@@ -474,7 +501,7 @@ private fun CustomColorDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int)
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 // The theme this colour makes, in small.
-                Surface(shape = RoundedCornerShape(rd(24.dp)), color = preview.background, border = BorderStroke(1.dp, preview.outlineVariant)) {
+                if (theme) Surface(shape = RoundedCornerShape(rd(24.dp)), color = preview.background, border = BorderStroke(1.dp, preview.outlineVariant)) {
                     Column(Modifier.fillMaxWidth().padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(36.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(c))

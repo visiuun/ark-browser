@@ -178,10 +178,16 @@ object Prefs {
     var updateLastCheck by Pref("updateLastCheck", "0")
     var updateLastFailure by Pref("updateLastFailure", "0")
 
+    // Customize site (see Looks, Restyler)
+    var webLook by Pref("webLook", 0)              // every website: 0 as it was made, 1 in Ark's colours, 2 tinted
+    var webLookColour by Pref("webLookColour", 0xFF3D8BEA.toInt())
+    var siteLooks by Pref("siteLooks", "{}")
+    var siteRoles by Pref("siteRoles", "{}")       // what each matched site's colours are for, as its pages measured them
+
     /** Every setting with its type, for the encrypted backup. Secrets and bookkeeping stay on this phone. */
     fun exportAll(): JSONObject {
         val o = JSONObject()
-        val skip = setOf("geckoPrefsApplied", "updateLastCheck", "updateLastFailure", "adBlockChecked", "downloadsActive", "downloads", "askedNotifications", "tabs", "handover")
+        val skip = setOf("geckoPrefsApplied", "updateLastCheck", "updateLastFailure", "adBlockChecked", "downloadsActive", "downloads", "askedNotifications", "tabs", "handover", "siteRoles")
         sp.all.forEach { (k, v) ->
             if (k in skip || k.startsWith("secret.")) return@forEach
             val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; else -> return@forEach }

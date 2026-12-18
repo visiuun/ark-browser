@@ -534,12 +534,14 @@ object Browser {
             .put("labels", JSONObject().put("smaller", "Smaller text".t).put("larger", "Larger text".t).put("close", "Close reading mode".t)))
     }
 
-    /** Starts (or cancels) picking an element of the page to hide for good. */
-    fun pickElement(t: Tab, bar: Int? = null, onBar: Int? = null, accent: Int? = null, onAccent: Int? = null) {
+    /** Starts (or cancels) picking an element of the page: to hide it for good, or ([mode] "focus") to show nothing else. */
+    fun pickElement(t: Tab, mode: String = "hide", bar: Int? = null, onBar: Int? = null, accent: Int? = null, onAccent: Int? = null) {
         if (t.port == null) { host?.snack("Can't hide things on this page".t); return }
         fun css(c: Int) = String.format("#%06x", c and 0xFFFFFF)
-        val m = JSONObject().put("type", "pick")
-            .put("labels", JSONObject().put("hint", "Tap what to hide".t).put("cancel", "Cancel".t).put("wider", "Wider".t).put("hide", "Hide".t))
+        val focus = mode == "focus"
+        val m = JSONObject().put("type", "pick").put("mode", mode)
+            .put("labels", JSONObject().put("hint", if (focus) "Tap what to keep".t else "Tap what to hide".t).put("cancel", "Cancel".t).put("wider", "Wider".t)
+                .put("similar", "Similar".t).put("hide", if (focus) "Show only this".t else "Hide".t))
         // The picker's bar uses Ark's own colour scheme, like the snackbar it resembles.
         if (bar != null && onBar != null && accent != null && onAccent != null) m.put("bar", css(bar)).put("onBar", css(onBar)).put("accent", css(accent)).put("onAccent", css(onAccent))
         t.send(m)
@@ -553,7 +555,7 @@ object Browser {
         Prefs.addHidden(h, selector)
         Engine.pushCurtain()
         host?.snack("Hidden on %s from now on".t(h), "Undo".t) {
-            Prefs.removeHidden(h, selector); Engine.pushCurtain(); t.session?.reload()
+            Prefs.removeHidden(h, selector); Engine.pushCurtain(); t.send(JSONObject().put("type", "show").put("selector", selector))
         }
     }
 
@@ -1023,6 +1025,7 @@ object Browser {
                 val z = Prefs.zoomFor(t.host)
                 t.zoom = z
                 if (z != 1f) t.send(JSONObject().put("type", "zoom").put("value", z.toDouble()))
+                Restyler.connected(t)
             }
         }, "ark")
     }

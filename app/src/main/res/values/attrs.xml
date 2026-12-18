@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch animation's colours: the front card, the A on it and the card behind. -->
+    <attr name="splashCard" format="color" />
+    <attr name="splashMark" format="color" />
+    <attr name="splashBack" format="color" />
+</resources>
