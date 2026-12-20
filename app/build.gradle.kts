@@ -32,8 +32,8 @@ android {
         applicationId = "dev.vis.ark"
         minSdk = 26
         targetSdk = 36
-        versionCode = 51
-        versionName = "1.16.3"
+        versionCode = 52
+        versionName = "1.16.4"
         buildConfigField("String", "UPDATE_REPO", "\"visiuun/ark-browser\"")
         // SHA-256 of Ark's release signing certificate. The updater won't install an APK signed with anything else,
         // even one that came from the right GitHub repository.

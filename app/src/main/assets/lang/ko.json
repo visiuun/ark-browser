@@ -698,6 +698,7 @@
 "Yesterday": "어제",
 "Nothing here yet.": "아직 아무것도 없어요.",
 "Clear all history?": "모든 기록을 삭제할까요?",
+"Clear recently closed tabs?": "최근에 닫은 탭을 삭제할까요?",
 "Open folder": "폴더 열기",
 "In progress": "진행 중",
 "Paused · %s": "일시 정지됨 · %s",

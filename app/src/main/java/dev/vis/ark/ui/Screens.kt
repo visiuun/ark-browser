@@ -1286,6 +1286,7 @@ fun HistoryScreen(onBack: () -> Unit) {
         items = withContext(Dispatchers.IO) { if (query.isBlank()) HistoryStore.recent(500) else HistoryStore.search(query, 300) }
     }
     var confirm by remember { mutableStateOf(false) }
+    var confirmClosed by remember { mutableStateOf(false) }
     var clearData by remember { mutableStateOf(false) }
     if (clearData) ClearDataDialog { clearData = false }
     FullScreen("History".t, onBack, actions = {
@@ -1302,19 +1303,23 @@ fun HistoryScreen(onBack: () -> Unit) {
             // Tabs you closed, newest first: tap one and it comes back with its back/forward history.
             if (query.isBlank() && Browser.closed.isNotEmpty()) {
                 val shut = Browser.closed.take(8)
-                item(key = "closed") { SectionLabel("Recently closed tabs".t) }
+                item(key = "closed") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionLabel("Recently closed tabs".t, Modifier.weight(1f))
+                        TextButton(onClick = { confirmClosed = true }, modifier = Modifier.padding(top = 12.dp)) { Text("Clear".t) }
+                    }
+                }
                 itemsIndexed(shut, key = { _, c -> "c${c.id}" }) { i, c ->
                     val host = android.net.Uri.parse(c.url).host?.removePrefix("www.") ?: ""
                     Surface(onClick = { Browser.reopen(c); onBack() }, shape = segmentShape(i, shut.size), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
-                        Row(Modifier.heightIn(min = 72.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.heightIn(min = 72.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Favicon(Net.faviconFor(host), host, 40.dp)
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(c.title.ifBlank { host }, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(c.url, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Spacer(Modifier.width(12.dp))
-                            MIcon(Sym.History, "Reopen".t, tint = cs.onSurfaceVariant)
+                            IconButton(onClick = { Browser.forgetClosed(c) }) { MIcon(Sym.Delete, "Delete".t, tint = cs.onSurfaceVariant) }
                         }
                     }
                 }
@@ -1350,8 +1355,14 @@ fun HistoryScreen(onBack: () -> Unit) {
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Clear all history?".t) },
-        confirmButton = { TextButton({ HistoryStore.clear(); confirm = false }) { Text("Clear".t) } },
+        confirmButton = { TextButton({ HistoryStore.clear(); Browser.forgetClosed(); confirm = false }) { Text("Clear".t) } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel".t) } },
+    )
+    if (confirmClosed) AlertDialog(
+        onDismissRequest = { confirmClosed = false },
+        title = { Text("Clear recently closed tabs?".t) },
+        confirmButton = { TextButton({ Browser.forgetClosed(); confirmClosed = false }) { Text("Clear".t) } },
+        dismissButton = { TextButton({ confirmClosed = false }) { Text("Cancel".t) } },
     )
 }
 

@@ -388,6 +388,13 @@ object Browser {
 
     fun reopenLast() { closed.firstOrNull()?.let { reopen(it) } }
 
+    /** Forgets one closed tab: it leaves the list and can't be reopened. */
+    fun forgetClosed(c: Closed) {
+        if (!closed.remove(c)) return
+        SessionStore.deleteState(c.id)
+        saveClosed()
+    }
+
     fun forgetClosed() {
         closed.forEach { SessionStore.deleteState(it.id) }
         closed.clear()

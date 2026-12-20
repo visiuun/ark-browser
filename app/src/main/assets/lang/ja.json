@@ -698,6 +698,7 @@
 "Yesterday": "昨日",
 "Nothing here yet.": "まだ何もありません。",
 "Clear all history?": "すべての履歴を消去しますか？",
+"Clear recently closed tabs?": "最近閉じたタブを消去しますか？",
 "Open folder": "フォルダーを開く",
 "In progress": "進行中",
 "Paused · %s": "一時停止 · %s",
