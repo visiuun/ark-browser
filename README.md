@@ -95,7 +95,7 @@ Because Ark runs on GeckoView, the things Arc can't do are just... there:
 
 - **Summarize**: a real AI summary of any article, with a one-line TL;DR, the key points with the names, numbers and dates that matter, and topics. Prefer to keep everything local? Turn AI off and Ark picks the key sentences on your device instead.
 - **Browse for me**: type a question and tap *Browse for me* (or the **Browse** button beside a suggestion). Ark searches DuckDuckGo, reads the top pages, and writes one short answer with numbered, tappable sources. You see each page being read, and can cancel or retry.
-- **Your provider, or none**: free [Pollinations](https://pollinations.ai) by default (open source, no account, no key). Or pick OpenAI, Google Gemini, Claude (Anthropic), OpenRouter or any OpenAI-compatible server in **Settings › AI** and paste your key; it stays on your phone, encrypted with the Android Keystore.
+- **Your provider, or none**: free models through [Kilo](https://kilo.ai) by default (no account, no key; the free service may log what it's sent and use it to improve its AI). Or pick OpenAI, Google Gemini, Claude (Anthropic), OpenRouter or any OpenAI-compatible server in **Settings › AI** and paste your key; it stays on your phone, encrypted with the Android Keystore.
 
 AI only runs when you tap it, and never in private tabs.
 
@@ -242,7 +242,7 @@ Requires JDK 17 and the Android SDK (compileSdk 37). Release signing is read fro
 - [Material Symbols](https://fonts.google.com/icons): icons (Apache 2.0)
 - Fonts: [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex), [Lexend](https://www.lexend.com) and [OpenDyslexic](https://opendyslexic.org) (SIL Open Font License)
 - [material-color-utilities](https://github.com/jordond/MaterialKolor): colour schemes from one colour (Apache 2.0)
-- Data: Open-Meteo, OpenStreetMap, Wikipedia, Hacker News, DuckDuckGo, addons.mozilla.org; free AI by Pollinations
+- Data: Open-Meteo, OpenStreetMap, Wikipedia, Hacker News, DuckDuckGo, addons.mozilla.org; free AI by Kilo
 
 ## License
 

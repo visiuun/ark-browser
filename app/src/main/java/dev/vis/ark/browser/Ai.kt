@@ -11,7 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * The AI behind Summarize and Browse for me. Free Pollinations by default (no account, no key); or the user's
+ * The AI behind Summarize and Browse for me. Kilo's free models by default (no account, no key); or the user's
  * own OpenAI, Gemini, Claude, OpenRouter or any OpenAI-compatible service, with their key kept encrypted on
  * the phone. Pages are only ever sent when the user asks, and never from private tabs.
  */
@@ -19,7 +19,7 @@ object Ai {
     data class Provider(val id: String, val name: String, val defaultModel: String, val needsKey: Boolean, val keyHint: String = "")
 
     val providers get() = listOf(
-        Provider("pollinations", "Free (Pollinations)".t, "openai", needsKey = false),
+        Provider(FREE, "Free (Kilo)".t, "kilo-auto/free", needsKey = false),
         Provider("openai", "OpenAI", "gpt-5-mini", needsKey = true, keyHint = "sk-…"),
         Provider("gemini", "Google Gemini", "gemini-2.5-flash", needsKey = true, keyHint = "AIza…"),
         Provider("anthropic", "Claude (Anthropic)", "claude-opus-5-5", needsKey = true, keyHint = "sk-ant-…"),
@@ -27,13 +27,16 @@ object Ai {
         Provider("custom", "Other (OpenAI-compatible)".t, "", needsKey = false, keyHint = "Optional".t),
     )
 
+    /** The free service. Pollinations had this place until it shut its free text API; a saved "pollinations" lands here too. */
+    const val FREE = "kilo"
+
     val provider: Provider get() = providers.firstOrNull { it.id == Prefs.aiProvider } ?: providers[0]
-    val model: String get() = Prefs.aiModel.trim().ifBlank { provider.defaultModel }
-    val isFree get() = provider.id == "pollinations"
+    val model: String get() = saved().model
+    val isFree get() = provider.id == FREE
 
     /** Whether the chosen provider is set up enough to be called. */
     fun ready(): Boolean = when (provider.id) {
-        "pollinations" -> true
+        FREE -> true
         "custom" -> Prefs.aiBaseUrl.startsWith("http") && model.isNotBlank()
         else -> Secrets.has(keyName())
     }
@@ -42,15 +45,15 @@ object Ai {
     fun keyName(id: String = provider.id) = "aiKey.$id"
 
     /** "gpt-5-mini via OpenAI", for the small print under an answer. */
-    fun label(model: String) = if (isFree) "%s via Pollinations".t(model) else "%s via %s".t(model, provider.name)
+    fun label(model: String) = if (isFree) "%s via Kilo".t(model) else "%s via %s".t(model, provider.name)
 
     class Reply(val text: String, val model: String)
 
     /** Everything one request needs: the saved choice, or one being tried in Settings before it's saved. */
     class Setup(val id: String, val key: String, val base: String, model: String) {
         val provider = providers.firstOrNull { it.id == id } ?: providers[0]
-        val model = model.trim().ifBlank { provider.defaultModel }
-        val free get() = provider.id == "pollinations"
+        val free get() = provider.id == FREE
+        val model = if (free) provider.defaultModel else model.trim().ifBlank { provider.defaultModel }
     }
 
     private fun saved() = Setup(provider.id, Secrets.get(keyName()), Prefs.aiBaseUrl, Prefs.aiModel)
@@ -107,9 +110,8 @@ object Ai {
     }
 
     /**
-     * How much text one request may carry, system prompt included. Pollinations' free API rejects anything
-     * over 16,000 characters (HTTP 413, counting the whole request), so stay well under it; your own provider
-     * gets more room.
+     * How much text one request may carry, system prompt included. The free service gets
+     * less, so its small models answer quickly; your own provider gets more room.
      */
     const val FREE_PROMPT_CHARS = 13_500
     val promptChars: Int get() = if (isFree) FREE_PROMPT_CHARS else 30_000
@@ -117,7 +119,7 @@ object Ai {
     private const val ANTHROPIC_VERSION = "2026-10-21"
 
     private fun base(s: Setup): String = when (s.provider.id) {
-        "pollinations" -> "https://text.pollinations.ai/openai"
+        FREE -> "https://api.kilo.ai/api/gateway/chat/completions"
         "openai" -> "https://api.openai.com/v1/chat/completions"
         "gemini" -> "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         "openrouter" -> "https://openrouter.ai/api/v1/chat/completions"
@@ -133,7 +135,6 @@ object Ai {
         // Reasoning models count their thinking against the limit, so leave room for it.
         val tokens = if (exact) maxTokens else maxTokens.coerceAtLeast(8000)
         when {
-            s.free -> body.put("referrer", "ark-browser").put("private", true)
             s.provider.id == "openai" -> body.put("max_completion_tokens", tokens)
             else -> body.put("max_tokens", tokens)
         }
@@ -143,7 +144,8 @@ object Ai {
         }
         val json = request(s, base(s), body, headers)
         val msg = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message")
-        return Reply(msg.optString("content"), json.optString("model", s.model).ifBlank { s.model })
+        // A model that spent its whole allowance thinking sends null, which optString would turn into "null".
+        return Reply(if (msg.isNull("content")) "" else msg.optString("content"), json.optString("model", s.model).ifBlank { s.model })
     }
 
     private fun anthropic(s: Setup, system: String, user: String, maxTokens: Int, exact: Boolean): Reply {
@@ -168,6 +170,12 @@ object Ai {
         return Reply(text, json.optString("model", s.model))
     }
 
+    /** The reason in an error answer: {"error": {"message": …}} for most services, {"error": "…", "message": "…"} for Kilo. */
+    internal fun errorDetail(body: String): String? = runCatching {
+        val o = JSONObject(body)
+        (o.optJSONObject("error") ?: o).let { it.optString("message").ifBlank { it.optString("error") } }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+
     /** POSTs [body] as JSON, or GETs when it's null; the answer as JSON, or an error in plain words. */
     private fun request(s: Setup, url: String, body: JSONObject?, headers: Map<String, String>): JSONObject {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -179,12 +187,11 @@ object Ai {
         try {
             if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = conn.responseCode
-            if (code == 429) error(if (s.free) "The free AI service is busy. Try again in a few seconds".t else "Rate limited by %s. Try again shortly".t(s.provider.name))
-            if (code == 401 || code == 403) error("%s didn't accept your API key".t(s.provider.name))
+            if (code == 429 || (s.free && code == 503)) error(if (s.free) "The free AI service is busy. Try again in a few seconds".t else "Rate limited by %s. Try again shortly".t(s.provider.name))
+            if (!s.free && (code == 401 || code == 403)) error("%s didn't accept your API key".t(s.provider.name))
             if (code !in 200..299) {
-                val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
-                    ?.let { runCatching { JSONObject(it).optJSONObject("error")?.optString("message") }.getOrNull() }
-                error("AI service error (HTTP %s)".t(code) + (detail?.takeIf { it.isNotBlank() }?.let { ": ${it.take(120)}" } ?: ""))
+                val detail = runCatching { conn.errorStream?.bufferedReader()?.use { it.readText() } }.getOrNull()?.let(::errorDetail)
+                error("AI service error (HTTP %s)".t(code) + (detail?.let { ": ${it.take(120)}" } ?: ""))
             }
             return JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
         } finally {

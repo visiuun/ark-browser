@@ -88,8 +88,9 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
                     Text("Let Ark browse for you?".t, style = MaterialTheme.typography.titleMedium, color = cs.onTertiaryContainer)
                     Text(
                         "Ark searches the web (DuckDuckGo, or Startpage when DuckDuckGo is busy), reads the top pages, and sends their text to ".t +
-                            (if (Ai.isFree) "Pollinations, a free AI service,".t else Ai.provider.name) +
-                            " to write one answer with sources. Only when you tap it, never in private tabs.".t,
+                            (if (Ai.isFree) "Kilo, a free AI service,".t else Ai.provider.name) +
+                            " to write one answer with sources. Only when you tap it, never in private tabs.".t +
+                            (if (Ai.isFree) " " + "The free service may log what it's sent and use it to improve its AI.".t else ""),
                         style = MaterialTheme.typography.bodyMedium, color = cs.onTertiaryContainer, modifier = Modifier.padding(top = 6.dp),
                     )
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,7 +173,8 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
             TextButton(onClick = { Browser.open(query, inNewTab = true); onDone() }) { Text("Search instead".t) }
         }
         Text(
-            if (answer != null) "Written by AI (%s) from the pages above. It can make mistakes, so check the sources.".t(job.model.value)
+            if (answer != null) "Written by AI (%s) from the pages above. It can make mistakes, so check the sources.".t(job.model.value) +
+                (if (Ai.isFree) " " + "The free service may log what it's sent and use it to improve its AI.".t else "")
             else "Pages are read without your cookies or sign-ins.".t,
             style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
         )

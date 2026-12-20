@@ -197,14 +197,15 @@ fun SummaryContent(tab: Tab) {
                 }
                 Spacer(Modifier.height(16.dp))
 
-                // One-time choice: real AI summaries (page text goes to Pollinations) or on-device only.
+                // One-time choice: real AI summaries (page text goes to the AI provider) or on-device only.
                 if (!tab.private && Prefs.aiSummary == 0) {
                     Surface(shape = RoundedCornerShape(28.dp), color = cs.tertiaryContainer) {
                         Column(Modifier.padding(18.dp)) {
                             Text("Get a smarter summary?".t, style = MaterialTheme.typography.titleMedium, color = cs.onTertiaryContainer)
                             Text(
-                                "Ark can send this page's text to ".t + (if (dev.vis.ark.browser.Ai.isFree) "Pollinations, a free, open-source AI service,".t else dev.vis.ark.browser.Ai.provider.name) + " to write a real summary. ".t +
-                                    "No account, and never for private tabs. Change it any time in Settings.".t,
+                                "Ark can send this page's text to ".t + (if (dev.vis.ark.browser.Ai.isFree) "Kilo, a free AI service,".t else dev.vis.ark.browser.Ai.provider.name) + " to write a real summary. ".t +
+                                    "No account, and never for private tabs. Change it any time in Settings.".t +
+                                    (if (dev.vis.ark.browser.Ai.isFree) " " + "The free service may log what it's sent and use it to improve its AI.".t else ""),
                                 style = MaterialTheme.typography.bodyMedium, color = cs.onTertiaryContainer, modifier = Modifier.padding(top = 6.dp),
                             )
                             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -295,7 +296,8 @@ fun SummaryContent(tab: Tab) {
                 }
                 Text(
                     when {
-                        a != null -> "Written by AI (%s). It can make mistakes, so check the page for anything important.".t(a.model)
+                        a != null -> "Written by AI (%s). It can make mistakes, so check the page for anything important.".t(a.model) +
+                            (if (dev.vis.ark.browser.Ai.isFree) " " + "The free service may log what it's sent and use it to improve its AI.".t else "")
                         tab.private -> "Private tab: summarized on your device, nothing is sent anywhere.".t
                         else -> "Key sentences picked on your device. Nothing is sent anywhere.".t
                     },

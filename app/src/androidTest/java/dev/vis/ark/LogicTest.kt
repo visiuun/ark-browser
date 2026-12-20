@@ -2,6 +2,7 @@ package dev.vis.ark
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.vis.ark.browser.Ai
 import dev.vis.ark.browser.Engine
 import dev.vis.ark.browser.Search
 import dev.vis.ark.browser.Summarizer
@@ -25,6 +26,26 @@ class LogicTest {
     @Before fun setUp() {
         Prefs.init(ctx)
         Vault.init(ctx)
+    }
+
+    @Test fun freeAiReplacesPollinations() {
+        val before = Prefs.aiProvider to Prefs.aiModel
+        try {
+            // Someone updating from the Pollinations days, with a model name left over.
+            Prefs.aiProvider = "pollinations"; Prefs.aiModel = "openai"
+            assertTrue(Ai.isFree && Ai.ready())
+            assertEquals("kilo-auto/free", Ai.model)
+            val reply = kotlinx.coroutines.runBlocking { Ai.chat("Answer with the number only.", "What is 7312 plus 4471?") }
+            assertTrue(reply.text, reply.text.replace(Regex("\\D"), "").contains("11783"))
+            assertTrue(Ai.label(reply.model), Ai.label(reply.model).contains("Kilo"))
+        } finally { Prefs.aiProvider = before.first; Prefs.aiModel = before.second }
+    }
+
+    @Test fun aiErrorsAreReadInBothShapes() {
+        assertEquals("No such model", Ai.errorDetail("""{"error":{"message":"No such model","code":400}}"""))
+        assertEquals("None free", Ai.errorDetail("""{"error":"None free","error_type":"x","message":"None free"}"""))
+        assertEquals("Oops", Ai.errorDetail("""{"error":"Oops"}"""))
+        assertNull(Ai.errorDetail("<html>502</html>"))
     }
 
     @Test fun typedAddressesBecomeUrls() {

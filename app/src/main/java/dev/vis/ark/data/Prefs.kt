@@ -157,7 +157,7 @@ object Prefs {
     var uaArk by Pref("uaArk", true)                // append "Ark/<version>" to the user agent
     var autoHideBar by Pref("autoHideBar", false)  // slide the bottom bar away while scrolling down a page
     var aiSummary by Pref("aiSummary", 0)          // 0 ask, 1 use AI, 2 on-device only
-    var aiProvider by Pref("aiProvider", "pollinations") // see Ai.providers
+    var aiProvider by Pref("aiProvider", "kilo") // see Ai.providers
     var aiModel by Pref("aiModel", "")              // blank: the provider's default model
     var aiBaseUrl by Pref("aiBaseUrl", "")          // "Other (OpenAI-compatible)" endpoint
     var aiHidden by Pref("aiHidden", false)         // no AI anywhere: the Summarize and Browse for me buttons are gone

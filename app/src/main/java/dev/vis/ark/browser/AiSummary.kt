@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * AI page summaries through [Ai] (free Pollinations by default, or the user's own provider).
+ * AI page summaries through [Ai] (Kilo's free models by default, or the user's own provider).
  * Only used when the user turns it on, and never for private tabs.
  */
 object AiSummary {
@@ -28,7 +28,7 @@ object AiSummary {
     """.trimIndent()
 
     suspend fun summarize(title: String, url: String, text: String): Result {
-        // Within what the AI service accepts in one request (the free one stops at 16,000 characters in all).
+        // Within what the AI service accepts in one request (less for the free one).
         val room = minOf(MAX_CHARS, Ai.promptChars - SYSTEM.length - title.length - url.length - 20).coerceAtLeast(1_000)
         val page = text.replace(Regex("\n{3,}"), "\n\n").trim().take(room)
         val r = Ai.chat(SYSTEM, "Title: $title\nURL: $url\n\n$page")

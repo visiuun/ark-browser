@@ -311,7 +311,7 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             }
             if (aiOn) item {
                 val p = dev.vis.ark.browser.Ai.provider
-                ClickRow("AI provider".t, if (p.id == "pollinations") "Free, no account · Pollinations".t else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup".t else "", 2, aiRows) { onOpen(Screen.Ai) }
+                ClickRow("AI provider".t, if (dev.vis.ark.browser.Ai.isFree) "Free, no account · Kilo".t else "${p.name} · ${dev.vis.ark.browser.Ai.model}" + if (!dev.vis.ark.browser.Ai.ready()) " · needs setup".t else "", 2, aiRows) { onOpen(Screen.Ai) }
             }
             if (aiOn) item { ToggleRow("Browse for me".t, Prefs.browseForMe, 3, aiRows, "A button in search that reads the top results and answers with sources".t) { Prefs.browseForMe = it } }
 
@@ -946,10 +946,10 @@ private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDon
 fun AiProviderScreen(onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val Ai = dev.vis.ark.browser.Ai
-    var id by remember { mutableStateOf(Prefs.aiProvider) }
+    var id by remember { mutableStateOf(Ai.provider.id) }
     val p = Ai.providers.first { it.id == id }
     var key by remember(id) { mutableStateOf(dev.vis.ark.data.Secrets.get(Ai.keyName(id))) }
-    var model by remember(id) { mutableStateOf(if (id == Prefs.aiProvider) Prefs.aiModel else "") }
+    var model by remember(id) { mutableStateOf(if (id == Prefs.aiProvider && id != Ai.FREE) Prefs.aiModel else "") }
     var base by remember { mutableStateOf(Prefs.aiBaseUrl) }
     var showKey by remember { mutableStateOf(false) }
     // The result of the last check, and the model list, belong to what was typed when they ran.
@@ -962,13 +962,13 @@ fun AiProviderScreen(onBack: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val setup = dev.vis.ark.browser.Ai.Setup(id, key, base, model)
     val ok = when (id) {
-        "pollinations" -> true
+        Ai.FREE -> true
         "custom" -> base.trim().startsWith("http") && model.isNotBlank()
         else -> key.isNotBlank()
     }
     val save = {
         Prefs.aiProvider = id; Prefs.aiModel = model; Prefs.aiBaseUrl = base
-        if (id != "pollinations") dev.vis.ark.data.Secrets.put(Ai.keyName(id), key)
+        if (id != Ai.FREE) dev.vis.ark.data.Secrets.put(Ai.keyName(id), key)
         Browser.host?.snack("AI provider saved".t)
         onBack()
     }
@@ -992,12 +992,12 @@ fun AiProviderScreen(onBack: () -> Unit) {
                         RadioButton(id == o.id, null); Spacer(Modifier.width(12.dp))
                         Column {
                             Text(o.name, style = MaterialTheme.typography.titleMedium)
-                            if (o.id == "pollinations") Text("No account or key · can be slow when busy".t, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            if (o.id == Ai.FREE) Text("No account or key · can be slow when busy".t + "\n" + "The free service may log what it's sent and use it to improve its AI.".t, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                         }
                     }
                 }
             }
-            if (id != "pollinations") {
+            if (id != Ai.FREE) {
                 SectionLabel(if (id == "custom") "Server".t else "Your %s account".t(p.name))
                 if (id == "custom") OutlinedTextField(
                     base, { base = it.trim() }, singleLine = true, shape = RoundedCornerShape(16.dp), label = { Text("Server address".t) },
@@ -1080,7 +1080,7 @@ fun AiProviderScreen(onBack: () -> Unit) {
                         when {
                             checking -> "Asking %s…".t(p.name)
                             c != null -> c.message
-                            else -> if (id == "pollinations") "Send one tiny request to make sure the service works.".t else "Send one tiny request to make sure the key and model work.".t
+                            else -> if (id == Ai.FREE) "Send one tiny request to make sure the service works.".t else "Send one tiny request to make sure the key and model work.".t
                         },
                         style = MaterialTheme.typography.bodyMedium, color = if (c != null && !c.ok && !checking) cs.error else cs.onSurface,
                         modifier = Modifier.weight(1f),
