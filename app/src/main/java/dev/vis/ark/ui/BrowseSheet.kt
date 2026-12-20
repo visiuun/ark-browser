@@ -6,6 +6,7 @@ import dev.vis.ark.t
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,7 +94,7 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
                             (if (Ai.isFree) " " + "The free service may log what it's sent and use it to improve its AI.".t else ""),
                         style = MaterialTheme.typography.bodyMedium, color = cs.onTertiaryContainer, modifier = Modifier.padding(top = 6.dp),
                     )
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { Prefs.aiSummary = 1 }) { Text("Use AI".t) }
                         TextButton(onClick = { Browser.open(query, inNewTab = true); onDone() }) { Text("Just search".t, color = cs.onTertiaryContainer) }
                     }
@@ -160,7 +161,7 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
             }
         }
 
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (running) FilledTonalButton(onClick = onDone) { Text("Cancel".t) }
             else {
                 if (answer != null) FilledTonalButton(onClick = {

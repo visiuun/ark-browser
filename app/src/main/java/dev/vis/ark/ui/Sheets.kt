@@ -208,7 +208,7 @@ fun SummaryContent(tab: Tab) {
                                     (if (dev.vis.ark.browser.Ai.isFree) " " + "The free service may log what it's sent and use it to improve its AI.".t else ""),
                                 style = MaterialTheme.typography.bodyMedium, color = cs.onTertiaryContainer, modifier = Modifier.padding(top = 6.dp),
                             )
-                            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { Prefs.aiSummary = 1 }) { Text("Use AI".t) }
                                 TextButton(onClick = { Prefs.aiSummary = 2 }) { Text("Keep on-device".t, color = cs.onTertiaryContainer) }
                             }
@@ -284,7 +284,7 @@ fun SummaryContent(tab: Tab) {
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                     )
                 }
-                Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(onClick = {
                         val text = shareText() + "\n\n" + tab.url
                         scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Summary", text))) }
@@ -392,7 +392,7 @@ fun TranslateContent(tab: Tab, onDone: () -> Unit) {
             Text("Translating… (first time downloads the language model)".t, color = cs.onSurfaceVariant)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             enabled = !tab.translating && tab.session != null,
             onClick = {
@@ -544,7 +544,7 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
         ToggleRow("Desktop site".t, tab.desktop, 2, 3) { on -> Browser.setDesktop(tab, on) }
 
         Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = {
                 val h = tab.host
                 Browser.push(Req.Confirm("Clear data for %s?".t(h), "This signs you out of %s and erases its cookies and saved data. It can't be undone.".t(h), "Clear".t) {
