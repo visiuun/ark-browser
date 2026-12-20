@@ -14,6 +14,7 @@
   const doc = document, desc = Object.getOwnPropertyDescriptor, stringify = JSON.stringify, parse = JSON.parse;
   const Ev = CustomEvent, MO = MutationObserver, dispatch = EventTarget.prototype.dispatchEvent, raf = window.requestAnimationFrame.bind(window);
   const later = window.setTimeout.bind(window), never = window.clearTimeout.bind(window), soon = window.queueMicrotask.bind(window), computed = window.getComputedStyle.bind(window);
+  const rootOf = Node.prototype.getRootNode;
   const replace = CSSStyleSheet.prototype.replaceSync, adoptedDoc = desc(Document.prototype, "adoptedStyleSheets"), adoptedRoot = desc(ShadowRoot.prototype, "adoptedStyleSheets");
   const now = performance.now.bind(performance), Sheet = CSSStyleSheet;
 
@@ -191,7 +192,8 @@
   // An icon cut out of a background colour by a mask is drawn like text, not a surface. The colour is often in
   // another rule than the mask, so what the masked elements have as backgrounds is changed for them alone.
   const CUT = /mask(-image)?\s*:[^;]*url\(/, masks = new Set();
-  const QUICK = /#|\(|color|fill|stroke|background|border|shadow|outline|--/;
+  // Whether any of it can be a colour. An element moved by a script gets a new transform every frame: that isn't one.
+  const QUICK = /color|fill|stroke|background|border|shadow|outline|column-rule|text-(decoration|emphasis)|filter|--/;
   const style = (s, live, inElement) => {
     const text = s.cssText;
     if (!text || !QUICK.test(text)) return;
@@ -229,7 +231,9 @@
   let layer = null, lightDark = false, on = false, paint = false, loaded = doc.readyState === "complete", fresh = false;
   const make = () => { const s = new Sheet(); ours.add(s); return s; };
   const vars = make(), base = make(), look = make(), own = make(), still = make();
-  const fill = (s, css) => { try { replace.call(s, css); } catch (e) {} };
+  // Writing a sheet makes the engine work out every element's style again, so one that already says this is left alone.
+  const says = new Map();
+  const fill = (s, css) => { if (says.get(s) === css) return; says.set(s, css); try { replace.call(s, css); } catch (e) {} };
 
   function* rules(list, job) {
     for (let i = 0; i < list.length; i++) {
@@ -250,8 +254,10 @@
     const step = () => { const t = now(); while (now() - t < 9) if (it.next().done) { flush(); return; } later(step, 0); };
     step();
   };
-  const copy = (s) => {
+  const refused = new WeakSet(); // not asked again: every refusal is an exception thrown
+  const copy = (s, why) => {
     const n = s.ownerNode;
+    if (why.name === "SecurityError") refused.add(s);
     if (!n || n.localName !== "link" || copies.has(n) || isCopy.has(n) || !n.href) return;
     // Another site's stylesheet can't be read. A second copy asked for openly can, when that site allows it.
     const c = n.cloneNode(false);
@@ -262,8 +268,8 @@
     n.after(c);
   };
   const sheet = (s, slice) => {
-    if (!paint || !s || ours.has(s)) return;
-    let list; try { list = s.cssRules; } catch (e) { copy(s); return; }
+    if (!paint || !s || ours.has(s) || refused.has(s)) return;
+    let list; try { list = s.cssRules; } catch (e) { copy(s, e); return; }
     if (done.get(s) === list.length) return;
     done.set(s, list.length); fresh = true;
     run(rules(list, style), slice);
@@ -277,15 +283,20 @@
     if (cur.length === set.length && set.every((s, i) => cur[i] === s)) return;
     (root === doc ? adoptedDoc : adoptedRoot).set.call(root, set);
   };
-  const sweep = (slice) => {
-    for (const root of alive()) {
-      const a = [...adopted(root)];
-      adopt(root, a);
-      for (const s of [...root.styleSheets]) sheet(s, slice);
-      for (const s of a) sheet(s, slice);
-    }
-    if (fresh) { fresh = false; if (!loaded && doc.body) peek(); }
+  const tidy = (root, slice) => {
+    const a = [...adopted(root)];
+    adopt(root, a);
+    for (const s of [...root.styleSheets]) sheet(s, slice);
+    for (const s of a) sheet(s, slice);
   };
+  const settle = () => { if (fresh) { fresh = false; if (!loaded && doc.body) peekSoon(); } };
+  /** Looks through everything. Some pages have a thousand shadow roots: what happens often says which to look at. */
+  const sweep = (slice) => { for (const root of alive()) tidy(root, slice); settle(); };
+  const sweepSome = (some) => { for (const root of some) if (roots.has(root)) tidy(root); settle(); };
+  // For what no observer tells of (adoptedStyleSheets.push in a shadow root), now and then while the page changes,
+  // and the rarer the longer it takes.
+  let allTimer = 0, allCost = 0;
+  const sweepLater = () => { if (allTimer || roots.size < 2) return; allTimer = later(() => { allTimer = 0; if (!on) return; const t = now(); sweep(); allCost = now() - t; }, Math.max(1000, allCost * 100)); };
 
   // ---------------------------------------------------------------- elements
   const ATTRS = ["fill", "stroke", "stop-color", "flood-color", "lighting-color"], WITH = "[style]," + ATTRS.map(a => "[" + a + "]").join(",") + ",[bgcolor],font[color]";
@@ -407,27 +418,28 @@
       if (n.shadowRoot && !roots.has(n.shadowRoot)) enter(n.shadowRoot);
       if (n.firstElementChild) shadows(n);
     }
-    sweep();
+    sweepSome([doc]); sweepLater();
   };
   const heard = (list) => {
     if (!on) return;
     if (paint && !locked) lock();
-    let css = false;
+    let css = null;
+    const at = (n) => (css = css || new Set()).add(rootOf.call(n));
     for (const m of list) {
       const t = m.target;
       if (m.type === "attributes") {
-        if (t.localName === "link") { css = true; const c = copies.get(t); if (c) c.media = t.media; continue; }
+        if (t.localName === "link") { at(t); const c = copies.get(t); if (c) c.media = t.media; continue; }
         if (m.attributeName === "href" || m.attributeName === "media" || m.attributeName === "disabled") continue;
         if (m.attributeName === "style" && t.style && !QUICK.test(t.style.cssText)) continue;
         changed.add(t);
-      } else if (m.type === "characterData") { if (t.parentNode && t.parentNode.localName === "style") css = true; } else {
-        if (t.localName === "style") css = true;
-        for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.localName === "style" || n.localName === "link") css = true; else added.push(n); }
+      } else if (m.type === "characterData") { if (t.parentNode && t.parentNode.localName === "style") at(t); } else {
+        if (t.localName === "style") at(t);
+        for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.localName === "style" || n.localName === "link") at(t); else added.push(n); }
         for (const n of m.removedNodes) if (copies.has(n) && !n.isConnected) { copies.get(n).remove(); copies.delete(n); }
-        if (!bodySeen && doc.body) { bodySeen = true; peek(); }
+        if (!bodySeen && doc.body) { bodySeen = true; peekSoon(); }
       }
     }
-    if (css) sweep(); // before the next frame, so a new stylesheet is never seen in its own colours
+    if (css) sweepSome(css); // before the next frame, so a new stylesheet is never seen in its own colours
     if ((added.length || changed.size) && !frame) frame = raf(work);
   };
   const mo = new MO(heard);
@@ -493,16 +505,23 @@
     else if (!loaded && pages.length) roles = roles || pages[0];
     else if (!roles || !near(roles.canvas, c)) roles = R.guess(c);
   };
+  let peeks = 0, peekTimer = 0, peekAfter = 0;
   const peek = () => {
+    never(peekTimer); peekTimer = 0;
     if (!on || !data.filter || !doc.body) return;
+    const t = now();
     asIs(() => { const c = canvas(); if (matching()) { choose(c); map = mapper(); } });
+    // It styles the whole page twice. The first few come at once, so the page is right from the start; after that
+    // they may take a small part of the time, however many stylesheets keep coming in.
+    peekAfter = ++peeks < 4 ? 0 : now() + Math.max(150, (now() - t) * 20);
   };
-  let count = 0, measureTimer = 0, gauging = false, lastSent = "";
-  const measureSoon = () => { if (!on || !matching()) return; never(measureTimer); measureTimer = later(measure, 400); };
+  const peekSoon = () => { const left = peekAfter - now(); if (left <= 0) peek(); else if (!peekTimer) peekTimer = later(peek, left); };
+  let count = 0, measureTimer = 0, gauging = false, lastSent = "", spent = 0, measured = -1e9;
+  const measureSoon = () => { if (!on || !matching()) return; never(measureTimer); measureTimer = later(measure, Math.max(400, measured + spent * 40 - now())); }; // the longer it takes, the rarer
   const measure = () => {
     if (!on || !matching() || !doc.body || gauging || count >= 6) return;
     if (!isTop) { peek(); return; }
-    gauging = true; count++;
+    gauging = true; count++; spent = 0;
     const found = [], vh = innerHeight * 1.5, vw = innerWidth; let visited = 0;
     function* gather(root, parent) {
       for (const el of root.children) {
@@ -523,10 +542,12 @@
     const step = () => {
       const t = now(); let over = false;
       while (now() - t < 4) if (it.next().done) { over = true; break; }
+      spent += now() - t;
       if (!over) { later(step, 0); return; }
       gauging = false;
       if (!on || !matching()) return;
       asIs(() => { const r = judge(found, vw * vh); roles = r; map = mapper(); tell(r); });
+      measured = now(); spent += measured - t;
     };
     step();
   };
@@ -596,7 +617,7 @@
 
   // The page's own light/dark switch: look again at what its colours are.
   let themeTimer = 0;
-  const themed = new MO(() => { if (!on || !matching() || !loaded) return; never(themeTimer); themeTimer = later(() => { peek(); measureSoon(); }, 60); });
+  const themed = new MO(() => { if (!on || !matching() || !loaded) return; never(themeTimer); themeTimer = later(() => { peekSoon(); measureSoon(); }, 60); });
   const watchTheme = () => { for (const el of [doc.documentElement, doc.body]) if (el) themed.observe(el, { attributes: true }); };
 
   // ---------------------------------------------------------------- start, change, stop
@@ -649,10 +670,13 @@
     on = false;
     later(() => { if (!on) for (const root of roots) adopt(root, [...adopted(root)]); }, 300);
   };
+  const gist = (d) => stringify(d, (k, v) => k === "pages" ? undefined : v);
+  let given = gist(data);
   const set = (d) => {
-    const before = matching(); data = unpack(d);
+    const before = matching(), same = given === (given = gist(d)); data = unpack(d);
     if (d.off) { if (on) stop(); return; }
     if (!on) { start(true); return; }
+    if (same) { lock(); return; } // Ark says it again once the page is open, in case this copy came too late
     hush();
     if (d.filter && !paint) colour(true);
     else if (!d.filter) { if (paint) uncolour(); flush(); }
@@ -666,9 +690,13 @@
 
   if (!data.off) start(doc.readyState !== "loading");
   // While the page is still arriving, every frame looks for stylesheets that just came in.
-  const arriving = () => { if (loaded) return; if (on) sweep(); raf(arriving); };
+  const arriving = () => {
+    if (loaded) return;
+    if (on && paint) { for (const s of doc.styleSheets) if (!done.has(s)) sheet(s); settle(); }
+    raf(arriving);
+  };
   raf(arriving);
-  doc.addEventListener("load", (e) => { if (on && e.target && e.target.localName === "link") sweep(); }, true);
+  doc.addEventListener("load", (e) => { if (on && e.target && e.target.localName === "link") sweepSome([rootOf.call(e.target)]); }, true);
   doc.addEventListener("DOMContentLoaded", () => { if (!on) return; watchTheme(); lock(); sweep(); peek(); });
   window.addEventListener("load", () => {
     loaded = true;
