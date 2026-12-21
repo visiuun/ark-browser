@@ -84,16 +84,19 @@ object Prefs {
     var menuHidden by Pref("menuHidden", "")       // ids of add-ons kept out of the menu, comma separated
     var customEngine by Pref("customEngine", "")   // address of the user's own search engine, with %s for the query
     var language by Pref("language", "")           // "" follows the phone; otherwise a code from Lang.NAMES
-    var oled by Pref("oled", true)
+    var oled by Pref("oled", false)             // pure black in dark mode: opt in
     var colorSource by Pref("colorSource", 1)      // colours: 0 Ark's own, 1 the wallpaper's (Android 12+, else Ark's), 2 from customSeed
     var customSeed by Pref("customSeed", 0xFFFF5A36.toInt()) // ARGB colour the custom theme is built from
-    var paletteStyle by Pref("paletteStyle", 0)    // how colourful: 0 balanced, 1 vibrant, 2 expressive
+    var paletteStyle by Pref("paletteStyle", 1)    // how colourful: 0 balanced, 1 vibrant, 2 expressive
     var appIcon by Pref("appIcon", 0)              // the app icon: 0 in Ark's colours, 1 the original pink, 2… the styles of ui/Icons.kt
     var fontStyle by Pref("fontStyle", 0)          // 0 the phone's font, then Google Sans Flex: 1 as it is, 2 chunky, 3 tall
     var fontRounded by Pref("fontRounded", true)   // Google Sans Flex with rounded ends
     var readingFont by Pref("readingFont", 0)      // replaces the font: 0 none, 1 Lexend, 2 OpenDyslexic
     var cardStyle by Pref("cardStyle", 0)          // the home page's cards: 0 filled, 1 outlined, 2 none
     var bouncy by Pref("bouncy", true)             // springy Material Expressive motion; off: the standard, calmer one
+    var glass by Pref("glass", false)              // experimental: frosted glass bars and sheets (Android 12+), the page drawn through a TextureView
+    var glassStrength by Pref("glassStrength", 1f) // frosted glass: how much it blurs and how little shows through, 0.2..1.4
+    var glassFade by Pref("glassFade", false)      // frosted glass: the bottom bar fades into the page instead of ending in an edge
     var haptics by Pref("haptics", true)           // vibrate on long-presses, swipes and the logo
     var webTheme by Pref("webTheme", 0)            // 0 follow app, 1 light, 2 dark
     var darkOwned by Pref("darkOwned", false)      // the installed Dark Reader is the one Ark bundled (so Ark may switch it off)

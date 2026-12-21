@@ -1094,5 +1094,11 @@
 "Blossom": "블로섬",
 "Aurora": "오로라",
 "Gold": "골드",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "'테마'는 Ark의 색상을 따릅니다. 새 아이콘은 Ark를 나가면 홈 화면에 표시되며, 일부 홈 화면에서는 앱 목록으로 옮겨질 수 있습니다."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "'테마'는 Ark의 색상을 따릅니다. 새 아이콘은 Ark를 나가면 홈 화면에 표시되며, 일부 홈 화면에서는 앱 목록으로 옮겨질 수 있습니다.",
+"Frosted glass": "반투명 유리",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "실험 기능입니다. 막대와 메뉴가 뒤에 있는 것을 흐리게 보여 줍니다. 페이지 스크롤이 덜 부드러울 수 있고, 보호된 동영상이나 HDR 동영상은 재생되지 않을 수 있습니다.",
+"Gradient glass": "그라데이션 유리",
+"The bar's glass thins out upwards until the page shows through clearly": "막대의 유리가 위로 갈수록 옅어져 페이지가 또렷하게 비칩니다",
+"Glass strength": "유리 강도",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "낮출수록 흐림이 줄고 페이지가 더 비칩니다. 높일수록 더 흐려지고 색이 짙어집니다."
 }

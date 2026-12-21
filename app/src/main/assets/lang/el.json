@@ -1094,5 +1094,11 @@
 "Blossom": "Άνθος",
 "Aurora": "Σέλας",
 "Gold": "Χρυσό",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Το Θέμα παίρνει τα χρώματα του Ark. Η αρχική οθόνη δείχνει το νέο εικονίδιο όταν φύγετε από το Ark, και ορισμένες αρχικές οθόνες το μετακινούν στη λίστα εφαρμογών."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Το Θέμα παίρνει τα χρώματα του Ark. Η αρχική οθόνη δείχνει το νέο εικονίδιο όταν φύγετε από το Ark, και ορισμένες αρχικές οθόνες το μετακινούν στη λίστα εφαρμογών.",
+"Frosted glass": "Παγωμένο γυαλί",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Πειραματικό. Οι γραμμές και τα μενού θολώνουν ό,τι βρίσκεται πίσω τους. Οι σελίδες μπορεί να κυλούν λιγότερο ομαλά και τα προστατευμένα ή HDR βίντεο ίσως να μην παίζουν.",
+"Gradient glass": "Γυαλί με διαβάθμιση",
+"The bar's glass thins out upwards until the page shows through clearly": "Το γυαλί της γραμμής αραιώνει προς τα πάνω, ώσπου η σελίδα να φαίνεται καθαρά",
+"Glass strength": "Ένταση γυαλιού",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Χαμηλότερα: λιγότερο θόλωμα και η σελίδα φαίνεται περισσότερο. Υψηλότερα: περισσότερο θόλωμα και περισσότερο χρώμα."
 }

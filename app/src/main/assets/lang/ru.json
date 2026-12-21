@@ -1094,5 +1094,11 @@
 "Blossom": "Цветение",
 "Aurora": "Сияние",
 "Gold": "Золото",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "«Тема» берёт цвета Ark. Новый значок появится на главном экране, когда вы выйдете из Ark; некоторые главные экраны переносят его в список приложений."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "«Тема» берёт цвета Ark. Новый значок появится на главном экране, когда вы выйдете из Ark; некоторые главные экраны переносят его в список приложений.",
+"Frosted glass": "Матовое стекло",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Экспериментальная функция. Панели и меню размывают то, что находится за ними. Страницы могут прокручиваться менее плавно, а защищённое или HDR-видео может не воспроизводиться.",
+"Gradient glass": "Стекло с градиентом",
+"The bar's glass thins out upwards until the page shows through clearly": "Стекло панели редеет кверху, пока страница не станет видна чётко",
+"Glass strength": "Сила стекла",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Ниже: меньше размытия, страница видна лучше. Выше: больше размытия и больше цвета."
 }

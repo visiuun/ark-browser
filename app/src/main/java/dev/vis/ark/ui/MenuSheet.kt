@@ -75,7 +75,7 @@ private fun MenuSheetBody(tab: Tab?, onAction: (MenuAction) -> Unit, onDismiss: 
             .verticalScroll(scroll)
     ) {
         // ---- URL pill: back · forward · domain · copy link · reload
-        Surface(shape = CircleShape, color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().height(76.dp)) {
+        Surface(shape = CircleShape, color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().height(76.dp)) {
             Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { tab?.session?.goBack(); onDismiss() }, enabled = tab?.canBack == true) {
                     MIcon(Sym.ArrowBack, "Back".t, Modifier.size(28.dp))
@@ -178,7 +178,7 @@ private fun MenuSheetBody(tab: Tab?, onAction: (MenuAction) -> Unit, onDismiss: 
             if (r > 0) Spacer(Modifier.height(2.dp))
             ConnectedRow(
                 ids.map { id -> tools.getValue(id).let { Triple(it.icon, it.label, it.run) } },
-                selected = { tools.getValue(ids[it]).on == true }, height = 70.dp, iconSize = 24.dp, container = cs.surfaceContainerHigh,
+                selected = { tools.getValue(ids[it]).on == true }, height = 70.dp, iconSize = 24.dp, container = cs.surfaceContainerHigh.glassy,
                 topRow = r == 0, bottomRow = r == grid.lastIndex,
             )
         }
@@ -342,7 +342,7 @@ internal fun MenuEditor() {
     @Composable
     fun line(id: String, at: Int, count: Int, buttons: @Composable () -> Unit) {
         val tool = tools.getValue(id)
-        Surface(shape = segmentShape(at, count), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+        Surface(shape = segmentShape(at, count), color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
             Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 MIcon(tool.icon, null, Modifier.size(22.dp), tint = cs.primary)
                 Spacer(Modifier.width(14.dp))

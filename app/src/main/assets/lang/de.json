@@ -1094,5 +1094,11 @@
 "Blossom": "Blüte",
 "Aurora": "Polarlicht",
 "Gold": "Gold",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Design übernimmt die Farben von Ark. Der Startbildschirm zeigt das neue Symbol, sobald du Ark verlässt; manche Startbildschirme verschieben es in die App-Liste."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Design übernimmt die Farben von Ark. Der Startbildschirm zeigt das neue Symbol, sobald du Ark verlässt; manche Startbildschirme verschieben es in die App-Liste.",
+"Frosted glass": "Milchglas",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Experimentell. Leisten und Menüs zeichnen weich, was hinter ihnen liegt. Seiten scrollen eventuell weniger flüssig, und geschützte oder HDR-Videos werden möglicherweise nicht abgespielt.",
+"Gradient glass": "Verlaufsglas",
+"The bar's glass thins out upwards until the page shows through clearly": "Das Glas der Leiste wird nach oben dünner, bis die Seite klar durchscheint",
+"Glass strength": "Glasstärke",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Niedriger: weniger Unschärfe, die Seite scheint stärker durch. Höher: mehr Unschärfe und mehr Farbe."
 }

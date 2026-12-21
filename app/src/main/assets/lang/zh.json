@@ -1094,5 +1094,11 @@
 "Blossom": "粉樱",
 "Aurora": "极光",
 "Gold": "金色",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "“主题”会跟随 Ark 的颜色。离开 Ark 后，主屏幕会显示新图标；部分主屏幕会把它移到应用列表。"
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "“主题”会跟随 Ark 的颜色。离开 Ark 后，主屏幕会显示新图标；部分主屏幕会把它移到应用列表。",
+"Frosted glass": "毛玻璃",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "实验性功能。栏和菜单会模糊其后方的内容。页面滚动可能不那么流畅，受保护的视频或 HDR 视频可能无法播放。",
+"Gradient glass": "渐变玻璃",
+"The bar's glass thins out upwards until the page shows through clearly": "栏的玻璃向上逐渐变淡，直到页面清晰可见",
+"Glass strength": "玻璃强度",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "调低：模糊更少，页面透出更多。调高：模糊更强，颜色更浓。"
 }

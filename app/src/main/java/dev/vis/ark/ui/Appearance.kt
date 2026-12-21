@@ -100,6 +100,7 @@ fun AppearanceScreen(onBack: () -> Unit, onSites: () -> Unit) {
     val wallpaper = Build.VERSION.SDK_INT >= 31
     val source = colorSource()
     val webRows = if (Prefs.webLook == 2) 6 else 5
+    val effectRows = if (Build.VERSION.SDK_INT < 31) 2 else if (Prefs.glass) 5 else 3
 
     FullScreen("Appearance".t, onBack) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 48.dp), modifier = Modifier.navigationBarsPadding()) {
@@ -207,18 +208,38 @@ fun AppearanceScreen(onBack: () -> Unit, onSites: () -> Unit) {
             item {
                 LookSwitch(
                     "Bouncy animations".t, "Springy, playful motion. Off: calmer, standard motion".t,
-                    Sym.Animation, MaterialShapes.Sunny, 0, 2, Prefs.bouncy,
+                    Sym.Animation, MaterialShapes.Sunny, 0, effectRows, Prefs.bouncy,
                 ) { flip(it); Prefs.bouncy = it }
             }
             item {
                 LookSwitch(
                     "Haptic feedback".t, "A light vibration on long-presses, swipes and choices".t,
-                    Sym.Vibration, MaterialShapes.Clover8Leaf, 1, 2, Prefs.haptics,
+                    Sym.Vibration, MaterialShapes.Clover8Leaf, 1, effectRows, Prefs.haptics,
                 ) {
                     // Switching it on is felt straight away: this screen's own haptics are still off at that moment.
                     if (it) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                     Prefs.haptics = it
                 }
+            }
+
+            // Blurring needs Android 12; older phones don't get the switch.
+            if (Build.VERSION.SDK_INT >= 31) item {
+                LookSwitch(
+                    "Frosted glass".t, "Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.".t,
+                    Sym.WaterDrop, MaterialShapes.Gem, 2, effectRows, Prefs.glass,
+                ) { flip(it); Prefs.glass = it }
+            }
+            if (glassOn()) item {
+                LookSwitch(
+                    "Gradient glass".t, "The bar's glass thins out upwards until the page shows through clearly".t,
+                    Sym.Gradient, MaterialShapes.SoftBurst, 3, effectRows, Prefs.glassFade,
+                ) { flip(it); Prefs.glassFade = it }
+            }
+            if (glassOn()) item {
+                LookSlider(
+                    "Glass strength".t, Sym.Tonality, MaterialShapes.Pentagon, 4, effectRows, Prefs.glassStrength, GLASS_MIN..GLASS_MAX, step = 0.1f,
+                    caption = "Lower: less blur and more of the page showing through. Higher: more blur and more colour.".t,
+                ) { Prefs.glassStrength = it }
             }
 
             item { SectionLabel("Websites".t) }

@@ -303,18 +303,23 @@ fun ArkRoot(activity: BrowserActivity) {
     // dynamic toolbar), and the bar slides away as you scroll down and comes back when you scroll up.
     val barShown = !handover && !Browser.fullscreen && !BrowserActivity.inPip && !(ime && sheet == null && !finding && tab != null)
     val collapsible = Prefs.autoHideBar && barShown
+    // Frosted glass: the bar blurs the page, so the page runs underneath it even when the bar never hides.
+    val glass = glassOn()
+    val glassState = remember(glass) { if (glass) GlassState() else null }
+    val under = (Prefs.autoHideBar || glass) && barShown
     val barPx = remember { mutableIntStateOf(0) }
     val hide = animateFloatAsState(
         if (collapsible && tab != null && Browser.barHidden && sheet == null && !finding && !switcher && screen == Screen.None) 1f else 0f,
         MaterialTheme.motionScheme.defaultEffectsSpec(), label = "barHide",
     )
-    LaunchedEffect(gecko, collapsible, barPx.intValue) {
+    LaunchedEffect(gecko, under, barPx.intValue) {
         val gv = gecko ?: return@LaunchedEffect
-        gv.setDynamicToolbarMaxHeight(if (collapsible) barPx.intValue else 0)
-        if (!collapsible) { gv.setVerticalClipping(0); return@LaunchedEffect }
+        gv.setDynamicToolbarMaxHeight(if (under) barPx.intValue else 0)
+        if (!under) { gv.setVerticalClipping(0); return@LaunchedEffect }
         snapshotFlow { (barPx.intValue * hide.value.coerceIn(0f, 1f)).roundToInt() }.collect { gv.setVerticalClipping(-it) }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides glassState) {
     androidx.compose.material3.Surface(color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().imePadding()) {
@@ -346,6 +351,10 @@ fun ArkRoot(activity: BrowserActivity) {
                     update = { v ->
                         @Suppress("UNUSED_EXPRESSION") epoch
                         if (v.autofillEnabled != Prefs.systemAutofill) v.autofillEnabled = Prefs.systemAutofill
+                        // Only a TextureView's picture can be drawn a second time, blurred. It costs a copy of
+                        // every frame and can't show protected video, so the page is one only while glass is on.
+                        val backend = if (glass) GeckoView.BACKEND_TEXTURE_VIEW else GeckoView.BACKEND_SURFACE_VIEW
+                        if (v.backend != backend) { v.backend = backend; v.setViewBackend(backend) }
                         val s = Browser.current?.session
                         if (s != null && s.isOpen && !coverUp) {
                             if (v.session !== s) { if (v.session != null) v.releaseSession(); v.setSession(s) }
@@ -358,11 +367,11 @@ fun ArkRoot(activity: BrowserActivity) {
                     // While the bar can hide, GeckoView keeps one constant size reaching under the bar (no reflow
                     // per animation frame); the part the bar covers is reported through vertical clipping.
                     modifier = Modifier.fillMaxSize().layout { m, c ->
-                        val extra = if (collapsible) (barPx.intValue * (1f - hide.value.coerceIn(0f, 1f))).roundToInt() else 0
+                        val extra = if (under) (barPx.intValue * (1f - hide.value.coerceIn(0f, 1f))).roundToInt() else 0
                         val h = c.maxHeight + extra
                         val p = m.measure(c.copy(minHeight = h, maxHeight = h))
                         layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
-                    },
+                    }.glassSource(),
                 )
                 // Pull-to-refresh indicator: follows the finger, spins while the page reloads.
                 val loading = tab?.loading == true
@@ -385,7 +394,7 @@ fun ArkRoot(activity: BrowserActivity) {
                         else MIcon(Sym.Refresh, "Refresh".t, Modifier.graphicsLayer { rotationZ = progress * 270f }, tint = if (progress >= 1f) cs.primary else cs.onPrimaryContainer)
                     }
                 }
-                if (tab == null) {
+                if (tab == null) Box(Modifier.fillMaxSize().glassSource()) {
                     if (Prefs.homeMode == 1) BlankHome(spin = Prefs.blankLogo == 1, onSearch = { sheet = Sheet.Search() })
                     else HomeScreen(activity, onSearch = { sheet = Sheet.Search() })
                 }
@@ -504,6 +513,7 @@ fun ArkRoot(activity: BrowserActivity) {
             }
         }
     }
+}
 }
 }
 

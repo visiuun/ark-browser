@@ -1094,5 +1094,11 @@
 "Blossom": "Çiçek",
 "Aurora": "Aurora",
 "Gold": "Altın",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema, Ark'ın renklerini alır. Yeni simge, Ark'tan çıktığınızda ana ekranda görünür; bazı ana ekranlar onu uygulama listesine taşır."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema, Ark'ın renklerini alır. Yeni simge, Ark'tan çıktığınızda ana ekranda görünür; bazı ana ekranlar onu uygulama listesine taşır.",
+"Frosted glass": "Buzlu cam",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Deneysel. Çubuklar ve menüler arkalarındakini bulanıklaştırır. Sayfalar daha az akıcı kayabilir, korumalı veya HDR videolar oynatılamayabilir.",
+"Gradient glass": "Geçişli cam",
+"The bar's glass thins out upwards until the page shows through clearly": "Çubuğun camı yukarı doğru incelir, sonunda sayfa net görünür",
+"Glass strength": "Cam gücü",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Düşük: daha az bulanıklık, sayfa daha çok görünür. Yüksek: daha çok bulanıklık ve daha çok renk."
 }

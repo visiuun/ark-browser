@@ -116,7 +116,7 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
                 Text(job.step.value, color = cs.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }
-            else -> Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest) {
+            else -> Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest.glassy) {
                 val text = remember(answer, cs.primary) {
                     buildAnnotatedString {
                         var last = 0
@@ -139,7 +139,7 @@ fun BrowseContent(query: String, onDone: () -> Unit) {
         if (job.sources.isNotEmpty()) {
             Text("Sources".t, style = MaterialTheme.typography.titleSmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
             job.sources.forEachIndexed { i, s ->
-                Surface(onClick = { open(s.url) }, shape = segmentShape(i, job.sources.size), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+                Surface(onClick = { open(s.url) }, shape = segmentShape(i, job.sources.size), color = cs.surfaceContainerHigh.glassy, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = CircleShape, color = cs.primaryContainer, modifier = Modifier.size(26.dp)) {
                             Text("${s.n}", style = MaterialTheme.typography.labelMedium, color = cs.onPrimaryContainer, modifier = Modifier.padding(top = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)

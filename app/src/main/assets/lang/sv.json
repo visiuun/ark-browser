@@ -1094,5 +1094,11 @@
 "Blossom": "Blomma",
 "Aurora": "Norrsken",
 "Gold": "Guld",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema tar Arks färger. Startskärmen visar den nya ikonen när du lämnar Ark, och vissa startskärmar flyttar den till applistan."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema tar Arks färger. Startskärmen visar den nya ikonen när du lämnar Ark, och vissa startskärmar flyttar den till applistan.",
+"Frosted glass": "Frostat glas",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Experimentellt. Fält och menyer gör det som ligger bakom dem suddigt. Sidor kan rulla mindre mjukt, och skyddad video eller HDR-video kanske inte spelas upp.",
+"Gradient glass": "Tonat glas",
+"The bar's glass thins out upwards until the page shows through clearly": "Fältets glas tunnas ut uppåt tills sidan syns klart",
+"Glass strength": "Glasstyrka",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Lägre: mindre oskärpa och sidan syns mer igenom. Högre: mer oskärpa och mer färg."
 }

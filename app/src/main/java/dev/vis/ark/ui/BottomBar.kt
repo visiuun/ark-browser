@@ -83,7 +83,7 @@ fun BottomBar(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(bg)
+            .glass(bg, androidx.compose.ui.graphics.RectangleShape, fade = if (dev.vis.ark.data.Prefs.glassFade) 64.dp else 0.dp)
             .pointerInput(Unit) {
                 var dx = 0f; var dy = 0f
                 detectDragGestures(
@@ -164,7 +164,7 @@ fun BottomBar(
                 Modifier
                     .width(118.dp).height(if (low) 46.dp else 58.dp)
                     .clip(CircleShape)
-                    .background(if (private) cs.tertiary else cs.surfaceContainerHighest)
+                    .background(if (private) cs.tertiary else cs.surfaceContainerHighest.copy(alpha = if (LocalGlass.current != null) 0.55f else 1f))
                     .combinedClickable(onClickLabel = "New tab".t, onLongClickLabel = Gestures.label(holdNew), onClick = onNew, onLongClick = { gesture(holdNew) }),
                 contentAlignment = Alignment.Center,
             ) { MIcon(Sym.Add, "New tab".t, Modifier.size(34.dp), tint = if (private) cs.onTertiary else cs.onSurface) }

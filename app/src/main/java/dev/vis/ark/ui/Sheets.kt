@@ -63,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -219,7 +220,7 @@ fun SummaryContent(tab: Tab) {
 
                 val a = ai
                 if (aiAllowed && (aiLoading || a != null)) {
-                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest) {
+                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest.glassy) {
                         Column(Modifier.padding(18.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 MIcon(Sym.Bolt, null, Modifier.size(18.dp), tint = cs.primary)
@@ -247,7 +248,7 @@ fun SummaryContent(tab: Tab) {
                         }
                         Spacer(Modifier.height(10.dp))
                     }
-                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest) {
+                    Surface(shape = RoundedCornerShape(28.dp), color = cs.surfaceContainerHighest.glassy) {
                         Column(Modifier.padding(18.dp)) {
                             Text("Key sentences".t, style = MaterialTheme.typography.titleMedium, color = cs.primary)
                             s.bullets.forEach { b -> Bullet(b) }
@@ -265,7 +266,7 @@ fun SummaryContent(tab: Tab) {
                         Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
                             @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
                             Surface(
-                                shape = RoundedCornerShape(22.dp), color = if (mine) cs.primaryContainer else cs.surfaceContainerHighest,
+                                shape = RoundedCornerShape(22.dp), color = if (mine) cs.primaryContainer else cs.surfaceContainerHighest.glassy,
                                 modifier = Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(22.dp)).then(
                                     if (mine) Modifier.androidxCombined(onLong = { pickedAt = if (pickedAt == i) -1 else i }) else Modifier
                                 ),
@@ -334,7 +335,7 @@ private fun Topics(topics: List<String>) {
 @Composable
 private fun InfoPill(value: String, label: String, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
-    Column(modifier.clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainerHighest).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainerHighest.glassy).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(label, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
     }
@@ -364,7 +365,7 @@ fun TranslateContent(tab: Tab, onDone: () -> Unit) {
         style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp, topEnd = 6.dp, bottomEnd = 6.dp), color = cs.surfaceContainerHighest, modifier = Modifier.weight(1f).height(72.dp)) {
+        Surface(shape = RoundedCornerShape(topStart = 26.dp, bottomStart = 26.dp, topEnd = 6.dp, bottomEnd = 6.dp), color = cs.surfaceContainerHighest.glassy, modifier = Modifier.weight(1f).height(72.dp)) {
             Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.Center) {
                 Text("From".t, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
                 Text(name(detected) ?: "Detecting…".t, style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -488,7 +489,7 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
         SectionLabel("Permissions".t)
         if (perms.isEmpty()) Text("This site hasn't asked for any permissions.".t, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
         perms.forEachIndexed { i, p ->
-            Surface(shape = segmentShape(i, perms.size), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+            Surface(shape = segmentShape(i, perms.size), color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                 Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(permName(p.permission), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Switch(checked = p.value == PermissionDelegate.ContentPermission.VALUE_ALLOW, onCheckedChange = { on ->
@@ -566,7 +567,7 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
 @Composable
 private fun InfoBlock(icon: String, title: String, body: String, tint: androidx.compose.ui.graphics.Color, index: Int, count: Int) {
     val cs = MaterialTheme.colorScheme
-    Surface(shape = segmentShape(index, count), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+    Surface(shape = segmentShape(index, count), color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
         Row(Modifier.padding(18.dp)) {
             MIcon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(16.dp))
@@ -582,7 +583,7 @@ private fun InfoBlock(icon: String, title: String, body: String, tint: androidx.
 fun ToggleRow(title: String, checked: Boolean, index: Int, count: Int, subtitle: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(
-        shape = segmentShape(index, count), color = cs.surfaceContainerHighest,
+        shape = segmentShape(index, count), color = cs.surfaceContainerHighest.glassy,
         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp).clip(segmentShape(index, count))
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange),
     ) {
@@ -642,7 +643,7 @@ fun ContextMenuContent(tab: Tab, el: GeckoSession.ContentDelegate.ContextElement
             if (!el.linkText.isNullOrBlank()) add(Triple(Sym.ContentCopy, "Copy link text".t) { copy(el.linkText!!) })
         }
         rows.forEachIndexed { i, (icon, label, action) ->
-            Surface(onClick = { action(); onDone() }, shape = segmentShape(i, rows.size), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
+            Surface(onClick = { action(); onDone() }, shape = segmentShape(i, rows.size), color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     MIcon(icon, null, tint = cs.primary)
                     Spacer(Modifier.width(18.dp))
@@ -675,7 +676,8 @@ fun FindBar(tab: Tab, onClose: () -> Unit, modifier: Modifier = Modifier) {
     fun step(back: Boolean) {
         if (query.isNotEmpty()) finder?.find(null, if (back) GeckoSession.FINDER_FIND_BACKWARDS else 0)?.accept { result = it }
     }
-    Surface(shape = CircleShape, color = cs.surfaceContainerHighest, shadowElevation = 6.dp, modifier = modifier.padding(12.dp).fillMaxWidth().height(64.dp)) {
+    val glass = LocalGlass.current != null
+    Surface(shape = CircleShape, color = if (glass) Color.Transparent else cs.surfaceContainerHighest, contentColor = cs.onSurface, shadowElevation = if (glass) 0.dp else 6.dp, modifier = modifier.padding(12.dp).fillMaxWidth().height(64.dp).then(if (glass) Modifier.glass(cs.surfaceContainerHighest, CircleShape) else Modifier)) {
         Row(Modifier.padding(start = 22.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 if (query.isEmpty()) Text("Find in page".t, color = cs.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)

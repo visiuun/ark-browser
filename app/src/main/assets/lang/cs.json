@@ -1094,5 +1094,11 @@
 "Blossom": "Květ",
 "Aurora": "Polární záře",
 "Gold": "Zlatá",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Motiv přebírá barvy Arku. Nová ikona se na domovské obrazovce objeví, až Ark opustíte; některé domovské obrazovky ji přesunou do seznamu aplikací."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Motiv přebírá barvy Arku. Nová ikona se na domovské obrazovce objeví, až Ark opustíte; některé domovské obrazovky ji přesunou do seznamu aplikací.",
+"Frosted glass": "Matné sklo",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Experimentální. Lišty a nabídky rozmazávají to, co je za nimi. Stránky se mohou posouvat méně plynule a chráněné nebo HDR video se nemusí přehrát.",
+"Gradient glass": "Přechodové sklo",
+"The bar's glass thins out upwards until the page shows through clearly": "Sklo lišty směrem nahoru řídne, až je stránka vidět zřetelně",
+"Glass strength": "Síla skla",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Nižší: méně rozmazání a stránka více prosvítá. Vyšší: více rozmazání a více barvy."
 }

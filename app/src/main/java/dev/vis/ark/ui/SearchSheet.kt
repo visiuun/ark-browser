@@ -138,7 +138,7 @@ fun SearchSheetContent(
     }
 
     // ---- Search pill: field · mic · private toggle
-    Surface(shape = CircleShape, color = if (private) cs.tertiaryContainer else cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().height(76.dp)) {
+    Surface(shape = CircleShape, color = if (private) cs.tertiaryContainer else cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().height(76.dp)) {
         Row(Modifier.padding(start = 28.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 if (value.text.isEmpty()) FitText(
@@ -192,7 +192,7 @@ fun SearchSheetContent(
             items(Prefs.visiblePins(), key = { it.url }) { pin ->
                 val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: pin.url
                 Surface(
-                    shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHighest,
+                    shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHighest.glassy,
                     modifier = Modifier.size(width = 136.dp, height = 84.dp).combinedClickable(
                         onClick = { go(pin.url) },
                         onLongClick = { Prefs.removePin(pin); Browser.host?.snack("Unpinned %s".t(pin.title)) },
@@ -249,7 +249,7 @@ private fun SuggestionRow(icon: String, title: String, subtitle: String?, onClic
         Modifier.fillMaxWidth().clip24().clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(cs.surfaceContainerHigh.glassy, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             MIcon(icon, null, tint = cs.onSurfaceVariant)
         }
         Spacer(Modifier.width(16.dp))

@@ -1094,5 +1094,11 @@
 "Blossom": "Bloesem",
 "Aurora": "Noorderlicht",
 "Gold": "Goud",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Thema neemt de kleuren van Ark over. Je startscherm toont het nieuwe pictogram zodra je Ark verlaat; sommige startschermen verplaatsen het naar de app-lijst."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Thema neemt de kleuren van Ark over. Je startscherm toont het nieuwe pictogram zodra je Ark verlaat; sommige startschermen verplaatsen het naar de app-lijst.",
+"Frosted glass": "Matglas",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Experimenteel. Balken en menu's vervagen wat erachter zit. Pagina's kunnen minder soepel scrollen en beveiligde of HDR-video wordt mogelijk niet afgespeeld.",
+"Gradient glass": "Verloopglas",
+"The bar's glass thins out upwards until the page shows through clearly": "Het glas van de balk wordt naar boven toe dunner, tot de pagina er scherp doorheen te zien is",
+"Glass strength": "Glassterkte",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Lager: minder vervaging en de pagina schijnt meer door. Hoger: meer vervaging en meer kleur."
 }

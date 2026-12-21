@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -105,6 +106,8 @@ fun ArcSheet(
         modifier = Modifier.fillMaxSize(),
     ) {
         if (visible) BackHandler(onBack = onDismiss)
+        // Changes on every frame of the slide in and out, which is what keeps frosted glass in step with it.
+        val slide by transition.animateFloat(label = "glass") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
         val drag = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
         val dismiss by rememberUpdatedState(onDismiss)
@@ -138,11 +141,13 @@ fun ArcSheet(
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Surface(
                 shape = RoundedCornerShape(topStart = rd(48.dp), topEnd = rd(48.dp)),
-                color = color,
+                color = Color.Transparent,
+                contentColor = androidx.compose.material3.contentColorFor(color),
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .offset { IntOffset(0, drag.value.roundToInt()) }
+                    .glass(color, RoundedCornerShape(topStart = rd(48.dp), topEnd = rd(48.dp)), frame = { slide })
                     .nestedScroll(pull)
                     .draggable(
                         rememberDraggableState { d -> scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) } },
@@ -158,7 +163,7 @@ fun ArcSheet(
                         .navigationBarsPadding()
                         .imePadding()
                         .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 12.dp)
-                ) { content() }
+                ) { androidx.compose.runtime.CompositionLocalProvider(LocalInGlass provides (LocalGlass.current != null)) { content() } }
             }
         }
     }
@@ -239,7 +244,7 @@ fun ConnectedTile(
     selected: Boolean = false,
     height: Dp = 84.dp,
     iconSize: Dp = 24.dp,
-    container: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHighest.glassy,
     topRow: Boolean = true,
     bottomRow: Boolean = true,
     onLongClick: (() -> Unit)? = null,
@@ -352,7 +357,7 @@ fun FitText(
 @Composable
 fun ConnectedRow(
     items: List<Triple<String, String, () -> Unit>>, modifier: Modifier = Modifier, height: Dp = 84.dp, selected: (Int) -> Boolean = { false },
-    iconSize: Dp = 24.dp, container: Color = MaterialTheme.colorScheme.surfaceContainerHighest, topRow: Boolean = true, bottomRow: Boolean = true,
+    iconSize: Dp = 24.dp, container: Color = MaterialTheme.colorScheme.surfaceContainerHighest.glassy, topRow: Boolean = true, bottomRow: Boolean = true,
     onLongClick: ((Int) -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

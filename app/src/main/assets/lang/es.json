@@ -1094,5 +1094,11 @@
 "Blossom": "Flor",
 "Aurora": "Aurora",
 "Gold": "Oro",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema toma los colores de Ark. La pantalla de inicio muestra el icono nuevo cuando sales de Ark, y algunas pantallas de inicio lo mueven a la lista de apps."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema toma los colores de Ark. La pantalla de inicio muestra el icono nuevo cuando sales de Ark, y algunas pantallas de inicio lo mueven a la lista de apps.",
+"Frosted glass": "Vidrio esmerilado",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Experimental. Las barras y los menús desenfocan lo que tienen detrás. Las páginas pueden desplazarse con menos fluidez y puede que el vídeo protegido o HDR no se reproduzca.",
+"Gradient glass": "Vidrio degradado",
+"The bar's glass thins out upwards until the page shows through clearly": "El vidrio de la barra se va atenuando hacia arriba hasta que la página se ve con claridad",
+"Glass strength": "Intensidad del vidrio",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Más bajo: menos desenfoque y la página se ve más. Más alto: más desenfoque y más color."
 }

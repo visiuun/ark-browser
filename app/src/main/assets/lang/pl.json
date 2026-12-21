@@ -1094,5 +1094,11 @@
 "Blossom": "Kwiat",
 "Aurora": "Zorza",
 "Gold": "Złota",
-"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Motyw przejmuje kolory Arka. Ekran główny pokaże nową ikonę po wyjściu z Arka; niektóre ekrany główne przenoszą ją na listę aplikacji."
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Motyw przejmuje kolory Arka. Ekran główny pokaże nową ikonę po wyjściu z Arka; niektóre ekrany główne przenoszą ją na listę aplikacji.",
+"Frosted glass": "Matowe szkło",
+"Experimental. Bars and menus blur what's behind them. Pages can scroll less smoothly, and protected or HDR video may not play.": "Funkcja eksperymentalna. Paski i menu rozmywają to, co jest za nimi. Strony mogą przewijać się mniej płynnie, a chronione wideo lub wideo HDR może się nie odtwarzać.",
+"Gradient glass": "Szkło z gradientem",
+"The bar's glass thins out upwards until the page shows through clearly": "Szkło paska rzednie ku górze, aż strona jest widoczna wyraźnie",
+"Glass strength": "Siła szkła",
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Niżej: mniej rozmycia i strona bardziej prześwituje. Wyżej: więcej rozmycia i więcej koloru."
 }

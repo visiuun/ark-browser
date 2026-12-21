@@ -19,6 +19,9 @@ class PullGeckoView(ctx: Context) : GeckoView(ctx) {
     /** The finger was lifted after pulling [distance] px. */
     var onRelease: (distance: Float) -> Unit = {}
 
+    /** Which kind of view the page is drawn in (GeckoView.BACKEND_…); see ArkRoot. */
+    var backend = BACKEND_SURFACE_VIEW
+
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private var startY = 0f
     private var startX = 0f
