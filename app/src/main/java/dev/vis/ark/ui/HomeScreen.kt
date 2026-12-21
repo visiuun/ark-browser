@@ -96,7 +96,7 @@ private val shapes = listOf(
 )
 
 @Composable
-fun HomeScreen(activity: BrowserActivity, onSearch: () -> Unit) {
+fun HomeScreen(activity: BrowserActivity, onSearch: () -> Unit, under: androidx.compose.ui.unit.Dp = 0.dp) {
     val cs = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(15_000) } }
@@ -152,6 +152,8 @@ fun HomeScreen(activity: BrowserActivity, onSearch: () -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
             modifier = Modifier.padding(top = 28.dp, bottom = 36.dp),
         )
+        // Frosted glass: the page runs on underneath the bottom bar, so the last of it has to clear the bar.
+        Spacer(Modifier.height(under))
     }
         // Settings › Home: pinned sites and search stay in reach of a thumb, just above the bar.
         if (Prefs.homeBottom) Column(

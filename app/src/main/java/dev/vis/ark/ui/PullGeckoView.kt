@@ -21,6 +21,29 @@ class PullGeckoView(ctx: Context) : GeckoView(ctx) {
 
     /** Which kind of view the page is drawn in (GeckoView.BACKEND_…); see ArkRoot. */
     var backend = BACKEND_SURFACE_VIEW
+        private set
+
+    fun useBackend(kind: Int) {
+        backend = kind
+        setViewBackend(kind)
+        if (kind != BACKEND_TEXTURE_VIEW) return
+        // GeckoView's own TextureView listener hands the engine a "new" surface on every frame the page
+        // draws, and waits for the engine each time: half a second and more per frame while scrolling. The
+        // surface only changes when it is created or resized, so those are the only calls passed on.
+        for (i in 0 until childCount) {
+            val tv = getChildAt(i) as? android.view.TextureView ?: continue
+            val own = tv.surfaceTextureListener ?: continue
+            if (own is Quiet) continue
+            tv.surfaceTextureListener = Quiet(own)
+        }
+    }
+
+    private class Quiet(val own: android.view.TextureView.SurfaceTextureListener) : android.view.TextureView.SurfaceTextureListener {
+        override fun onSurfaceTextureAvailable(s: android.graphics.SurfaceTexture, w: Int, h: Int) = own.onSurfaceTextureAvailable(s, w, h)
+        override fun onSurfaceTextureSizeChanged(s: android.graphics.SurfaceTexture, w: Int, h: Int) = own.onSurfaceTextureSizeChanged(s, w, h)
+        override fun onSurfaceTextureDestroyed(s: android.graphics.SurfaceTexture): Boolean = own.onSurfaceTextureDestroyed(s)
+        override fun onSurfaceTextureUpdated(s: android.graphics.SurfaceTexture) = Unit
+    }
 
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private var startY = 0f

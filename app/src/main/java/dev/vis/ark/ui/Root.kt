@@ -354,7 +354,7 @@ fun ArkRoot(activity: BrowserActivity) {
                         // Only a TextureView's picture can be drawn a second time, blurred. It costs a copy of
                         // every frame and can't show protected video, so the page is one only while glass is on.
                         val backend = if (glass) GeckoView.BACKEND_TEXTURE_VIEW else GeckoView.BACKEND_SURFACE_VIEW
-                        if (v.backend != backend) { v.backend = backend; v.setViewBackend(backend) }
+                        if (v.backend != backend) v.useBackend(backend)
                         val s = Browser.current?.session
                         if (s != null && s.isOpen && !coverUp) {
                             if (v.session !== s) { if (v.session != null) v.releaseSession(); v.setSession(s) }
@@ -394,9 +394,18 @@ fun ArkRoot(activity: BrowserActivity) {
                         else MIcon(Sym.Refresh, "Refresh".t, Modifier.graphicsLayer { rotationZ = progress * 270f }, tint = if (progress >= 1f) cs.primary else cs.onPrimaryContainer)
                     }
                 }
-                if (tab == null) Box(Modifier.fillMaxSize().glassSource()) {
+                // Frosted glass: Ark's home page runs underneath the bar like a web page does, so the bar has
+                // something to blur. Not with search and pins kept at the bottom: those stay above the bar.
+                val homeUnder = if (glass && barShown && Prefs.homeMode != 1 && !Prefs.homeBottom) barPx.intValue else 0
+                if (tab == null) Box(
+                    Modifier.fillMaxSize().layout { m, c ->
+                        val h = c.maxHeight + homeUnder
+                        val p = m.measure(c.copy(minHeight = h, maxHeight = h))
+                        layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
+                    }.glassSource()
+                ) {
                     if (Prefs.homeMode == 1) BlankHome(spin = Prefs.blankLogo == 1, onSearch = { sheet = Sheet.Search() })
-                    else HomeScreen(activity, onSearch = { sheet = Sheet.Search() })
+                    else HomeScreen(activity, onSearch = { sheet = Sheet.Search() }, under = with(density) { homeUnder.toDp() })
                 }
                 if (finding && tab != null) FindBar(tab, onClose = { finding = false }, modifier = Modifier.align(Alignment.BottomCenter))
                 // Reading mode: read the article aloud.
