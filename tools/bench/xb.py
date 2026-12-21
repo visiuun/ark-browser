@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BEACONS = os.path.join(HERE, "beacons.jsonl")
 BASE = "http://127.0.0.1:8765/"
 BROWSERS = {
-    "ark": ("dev.vis.ark", "dev.vis.ark/.MainActivity"),
+    "ark": ("dev.vis.ark", "dev.vis.ark/dev.vis.ark.BrowserActivity"),
     "firefox": ("org.mozilla.firefox", "org.mozilla.firefox/org.mozilla.fenix.IntentReceiverActivity"),
     "chrome": ("com.android.chrome", "com.android.chrome/com.google.android.apps.chrome.IntentDispatcher"),
 }

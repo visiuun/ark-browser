@@ -16,7 +16,7 @@ import android.provider.Settings
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import dev.vis.ark.BuildConfig
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.data.Prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -431,7 +431,7 @@ object Updater {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "App updates".t, NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(
             ctx, 0,
-            Intent(ctx, MainActivity::class.java).setAction(ACTION_SHOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(ctx, BrowserActivity::class.java).setAction(ACTION_SHOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = android.app.Notification.Builder(ctx, CHANNEL)

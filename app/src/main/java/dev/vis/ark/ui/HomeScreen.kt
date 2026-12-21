@@ -72,7 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.data.HistoryEntry
 import dev.vis.ark.data.HistoryStore
@@ -96,7 +96,7 @@ private val shapes = listOf(
 )
 
 @Composable
-fun HomeScreen(activity: MainActivity, onSearch: () -> Unit) {
+fun HomeScreen(activity: BrowserActivity, onSearch: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(15_000) } }
@@ -168,7 +168,7 @@ fun HomeScreen(activity: MainActivity, onSearch: () -> Unit) {
 
 /** The search field on the home screen. */
 @Composable
-private fun HomeSearch(activity: MainActivity, onSearch: () -> Unit) {
+private fun HomeSearch(activity: BrowserActivity, onSearch: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Surface(onClick = onSearch, shape = CircleShape, color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().height(64.dp)) {
         Row(Modifier.padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -277,7 +277,7 @@ private suspend fun currentLocation(ctx: Context): Location? = withContext(Dispa
 }
 
 @Composable
-private fun WeatherCard(activity: MainActivity) {
+private fun WeatherCard(activity: BrowserActivity) {
     val cs = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     // The last forecast shows at once (from memory, or from disk on a cold start) while a newer one is fetched.

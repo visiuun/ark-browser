@@ -9,7 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.R
 import dev.vis.ark.data.Prefs
 
@@ -23,7 +23,7 @@ class SearchWidget : AppWidgetProvider() {
     }
 
     private fun open(ctx: Context, action: String, code: Int) = PendingIntent.getActivity(
-        ctx, code, Intent(ctx, MainActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        ctx, code, Intent(ctx, BrowserActivity::class.java).setAction(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 }
@@ -37,7 +37,7 @@ class PinsWidget : AppWidgetProvider() {
             v.setRemoteAdapter(R.id.widget_pins_grid, Intent(ctx, PinsWidgetService::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).also { it.data = Uri.parse(it.toUri(Intent.URI_INTENT_SCHEME)) })
             v.setEmptyView(R.id.widget_pins_grid, R.id.widget_pins_empty)
             val template = PendingIntent.getActivity(
-                ctx, 3, Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                ctx, 3, Intent(ctx, BrowserActivity::class.java).setAction(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             v.setPendingIntentTemplate(R.id.widget_pins_grid, template)

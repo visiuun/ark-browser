@@ -72,7 +72,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Downloads
 import dev.vis.ark.browser.Engine
@@ -151,7 +151,7 @@ internal fun PageDialog(
 private object SettingsScroll { var index = 0; var offset = 0; var leaving = false }
 
 @Composable
-fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
+fun SettingsScreen(activity: BrowserActivity, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     var engineDialog by remember { mutableStateOf(false) }
     var langDialog by remember { mutableStateOf(false) }
     var dohDialog by remember { mutableStateOf(false) }
@@ -204,16 +204,8 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
             } else item {
                 Surface(onClick = { activity.openDefaultBrowserSettings() }, shape = RoundedCornerShape(32.dp), color = cs.primaryContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // The real app icon: its background colour plus the adaptive foreground (72dp visible of 108dp).
-                        Box(
-                            Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.res.colorResource(dev.vis.ark.R.color.ic_bg)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            androidx.compose.foundation.Image(
-                                androidx.compose.ui.res.painterResource(dev.vis.ark.R.drawable.ic_launcher_fg), null,
-                                Modifier.requiredSize(78.dp),
-                            )
-                        }
+                        // The app icon in use.
+                        IconArt(AppIcon.art(activity), 52.dp)
                         Spacer(Modifier.width(16.dp))
                         Column {
                             Text("Make Ark your default browser".t, style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer)
@@ -621,7 +613,7 @@ fun SettingsScreen(activity: MainActivity, onBack: () -> Unit, onOpen: (Screen) 
 
 /** Encrypted backup: save one with a password, or restore one. */
 @Composable
-private fun BackupDialog(activity: MainActivity, onDone: () -> Unit) {
+private fun BackupDialog(activity: BrowserActivity, onDone: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var restoring by remember { mutableStateOf<ByteArray?>(null) }
     var password by remember { mutableStateOf("") }
@@ -751,7 +743,7 @@ private val PROFILE_COLORS = listOf(0xFF8E3F63, 0xFF3F6FD8, 0xFF00897B, 0xFF43A0
 
 /** Switch, add, rename and delete profiles. */
 @Composable
-private fun ProfilesDialog(activity: MainActivity, onSwitched: () -> Unit, onDone: () -> Unit) {
+private fun ProfilesDialog(activity: BrowserActivity, onSwitched: () -> Unit, onDone: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val P = dev.vis.ark.data.Profiles
     var editing by remember { mutableStateOf<dev.vis.ark.data.Profiles.Profile?>(null) }
@@ -1369,7 +1361,7 @@ fun HistoryScreen(onBack: () -> Unit) {
 // ======================================================================= Downloads
 
 @Composable
-fun DownloadsScreen(activity: MainActivity, onBack: () -> Unit) {
+fun DownloadsScreen(activity: BrowserActivity, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val list = Downloads.all()
     FullScreen("Downloads".t, onBack, actions = { IconButton(onClick = { activity.openDownloadsFolder() }) { MIcon(Sym.FolderOpen, "Open folder".t) } }) {

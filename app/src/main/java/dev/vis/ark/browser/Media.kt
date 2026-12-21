@@ -99,7 +99,7 @@ object Media {
             override fun onRewind() { gecko?.seekBackward() }
             override fun onSeekTo(pos: Long) { gecko?.seekTo(pos / 1000.0, true) }
         })
-        val open = Intent(ctx, dev.vis.ark.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = Intent(ctx, dev.vis.ark.BrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         s.setSessionActivity(PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         session = s
         return s

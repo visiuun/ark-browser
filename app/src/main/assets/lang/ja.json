@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "%sの見た目を削除しました",
 "Customize": "カスタマイズ",
 "This page can't be customized": "このページはカスタマイズできません",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "サイトをカスタマイズ: スタイル変更コード meowarex · git.cafe/meowarex、一部はZen Browserより (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "サイトをカスタマイズ: スタイル変更コード meowarex · git.cafe/meowarex、一部はZen Browserより (MPL 2.0)\n",
+"App icon": "アプリアイコン",
+"Original": "オリジナル",
+"Pride": "プライド",
+"Blossom": "ブロッサム",
+"Aurora": "オーロラ",
+"Gold": "ゴールド",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "「テーマ」はArkの色に合わせます。新しいアイコンはArkを離れるとホーム画面に表示されます。ホーム画面によってはアプリ一覧に移動することがあります。"
 }

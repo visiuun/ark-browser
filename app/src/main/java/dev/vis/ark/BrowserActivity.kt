@@ -37,7 +37,7 @@ import dev.vis.ark.ui.ArkTheme
 import dev.vis.ark.ui.Snack
 import java.io.File
 
-class MainActivity : ComponentActivity(), Host {
+class BrowserActivity : ComponentActivity(), Host {
     companion object {
         private val LOCK_DELAYS = longArrayOf(0, 60_000, 300_000, 900_000, 1_800_000)
         const val ACTION_WEB_NOTIFICATION = "dev.vis.ark.WEB_NOTIFICATION"
@@ -249,7 +249,8 @@ class MainActivity : ComponentActivity(), Host {
     override fun onDestroy() {
         // Leaving Ark for good (swiped away, or closed by the system for the user) burns right away
         // instead of waiting for the next start.
-        if (isFinishing && !isChangingConfigurations && Prefs.forget) Fire.burn()
+        // (Not when Android closes the window because the app icon was just switched.)
+        if (isFinishing && !isChangingConfigurations && Prefs.forget && !dev.vis.ark.ui.AppIcon.switching) Fire.burn()
         super.onDestroy()
     }
 
@@ -261,6 +262,7 @@ class MainActivity : ComponentActivity(), Host {
             android.os.SystemClock.elapsedRealtime() - leftAt >= LOCK_DELAYS[Prefs.lockAfter.coerceIn(0, 4)]) locked = true
         leftAt = 0
         if (locked && !authInFlight) window.decorView.post { if (locked && !isFinishing) unlock() }
+        dev.vis.ark.ui.AppIcon.settle(this)
     }
 
     override fun onStop() {
@@ -276,6 +278,10 @@ class MainActivity : ComponentActivity(), Host {
             val wait = Prefs.appLock && !Profiles.current.locked && Prefs.lockAfter in 1..4
             if (wait) leftAt = android.os.SystemClock.elapsedRealtime() else locked = true
         }
+        // A new app icon goes on the home screen now that Ark is off it. Android closes Ark's window for that,
+        // so not under a sheet of ours, a floating video or anything playing.
+        val busy = ownSheetOpen || authInFlight || inPip || isInPictureInPictureMode || dev.vis.ark.browser.Media.isPlaying || dev.vis.ark.browser.Listen.playing
+        if (!isChangingConfigurations && !busy) dev.vis.ark.ui.AppIcon.sync(this)
     }
 
     private var leftAt = 0L
@@ -570,8 +576,8 @@ class MainActivity : ComponentActivity(), Host {
         if (sm?.isRequestPinShortcutSupported != true) { snack("Your launcher doesn't support shortcuts".t); return }
         val info = android.content.pm.ShortcutInfo.Builder(this, "site-" + url.hashCode())
             .setShortLabel(title.ifBlank { url }.take(24))
-            .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher))
-            .setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url)))
+            .setIcon(android.graphics.drawable.Icon.createWithResource(this, dev.vis.ark.ui.AppIcon.art(this)))
+            .setIntent(Intent(this, BrowserActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(url)))
             .build()
         sm.requestPinShortcut(info, null)
     }

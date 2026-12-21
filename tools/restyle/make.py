@@ -2,6 +2,8 @@
 
   python tools/restyle/make.py fonts    Ark's fonts as small web fonts for Customize site (needs fonttools, brotli)
   python tools/restyle/make.py splash   the launch animation's themes, one per hue, for Android 12 and newer
+  python tools/restyle/make.py icons    the app icons of Settings › Appearance and their entries in the manifest
+                                        (add a folder to also write preview.html there)
 """
 import math, pathlib, sys
 
@@ -76,4 +78,173 @@ def splash():
     print(len(names), "themes; order:", ", ".join(hues), "x", ", ".join(modes))
 
 
-{"fonts": fonts, "splash": splash}[sys.argv[1]]()
+# ------------------------------------------------------------------ app icons
+
+BACK = "M38,34h30a8,8 0 0 1 8,8v24a8,8 0 0 1 -8,8h-30a8,8 0 0 1 -8,-8v-24a8,8 0 0 1 8,-8z"
+CARD = "M42,38h28a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8h-28a8,8 0 0 1 -8,-8v-22a8,8 0 0 1 8,-8z"
+MARK = "M43,67 L54,47 L58,47 L69,67 L64.5,67 L56,51 L47.5,67 Z"
+HEART = "M0,4.6 C-7.4,-0.6 -6.2,-6 -3,-6 C-1.5,-6 -0.5,-5.1 0,-4 C0.5,-5.1 1.5,-6 3,-6 C6.2,-6 7.4,-0.6 0,4.6 Z"
+# A card as a cloud: three puffs on a rounded base, all drawn the same way round so that they fill as one shape.
+CLOUD = ("M45,56h22a10,10 0 0 1 0,20h-22a10,10 0 0 1 0,-20z M35,54a10.5,10.5 0 1 1 21,0a10.5,10.5 0 1 1 -21,0z "
+         "M44.5,48.5a13.5,13.5 0 1 1 27,0a13.5,13.5 0 1 1 -27,0z M59.5,56a9.5,9.5 0 1 1 19,0a9.5,9.5 0 1 1 -19,0z")
+SPARK = "M0,-5 C0.5,-1.5 1.5,-0.5 5,0 C1.5,0.5 0.5,1.5 0,5 C-0.5,1.5 -1.5,0.5 -5,0 C-1.5,-0.5 -0.5,-1.5 0,-5 Z"
+FULL = "M0,0h108v108h-108z"
+
+
+def grad(x1, y1, x2, y2, *stops):
+    """A linear gradient; stops are (offset, colour). Two stops at one offset make a hard edge."""
+    return {"box": (x1, y1, x2, y2), "stops": stops}
+
+
+def stripes(y0, y1, colours):
+    """Level stripes between y0 and y1, the first and last running on to the edge."""
+    n, stops = len(colours), []
+    for i, c in enumerate(colours):
+        stops += [(0 if i == 0 else (y0 + (y1 - y0) * i / n) / 108, c), (1 if i == n - 1 else (y0 + (y1 - y0) * (i + 1) / n) / 108, c)]
+    return grad(0, 0, 0, 108, *stops)
+
+
+def cards(card, mark, back, alpha=0.6):
+    """Ark's two cards: (path, fill, alpha, turn, move x, move y, scale)."""
+    return [(BACK, back, alpha, -14, 0, 0, 1), (CARD, card, 1, 9, 0, 0, 1), (MARK, mark, 1, 9, 0, 0, 1)]
+
+
+def icon_set():
+    """name -> (background, layers). Order matters: Icons.kt and the manifest follow it."""
+    out = {}
+    for i in range(24):
+        h = i * 15
+        out[f"h{i}"] = (oklch(0.2, 0.035, h), cards(oklch(0.9, 0.075, h), oklch(0.36, 0.11, h), oklch(0.68, 0.16, h)))
+    out["grey"] = ("#151515", cards("#E4E4E6", "#333336", "#8E8E93"))
+    out["wall"] = ("@color/icon_wall_bg", cards("@color/icon_wall_card", "@color/icon_wall_mark", "@color/icon_wall_back"))
+    out["light"] = ("#FFFFFF", cards("#101012", "#FFFFFF", "#101012", 0.24))
+    out["dark"] = ("#000000", cards("#FFFFFF", "#000000", "#FFFFFF", 0.34))
+    out["pride"] = (stripes(18, 90, ["#E40303", "#FF8C00", "#FFED00", "#008026", "#004DFF", "#750787"]),
+                    cards("#FFFFFF", "#1B1018", "#FFFFFF", 0.62))
+    # Light pinks, the two cards as clouds.
+    out["blossom"] = (grad(0, 14, 0, 94, (0, "#FFE3EE"), (1, "#FFCFE2")),
+                      [(CLOUD, "#FFA6CA", 1, -10, -6, -6, 1), (CLOUD, "#FFF8FB", 1, 5, 0, 0, 1), (MARK, "#F0589A", 1, 5, 0, 1.5, 1),
+                       (SPARK, "#FFFFFF", 1, 0, 78, 36, 0.9), (SPARK, "#FFFFFF", 0.9, 0, 29, 74, 0.55)])
+    out["sunset"] = (grad(0, 14, 0, 94, (0, "#4B2A9A"), (0.5, "#EE4F82"), (1, "#FFB23F")),
+                     cards("#FFF6EA", "#45217F", "#FFFFFF", 0.42))
+    out["aurora"] = (grad(0, 14, 0, 94, (0, "#0A0F24"), (1, "#111C40")),
+                     [(BACK, "#7FD8FF", 0.32, -14, 0, 0, 1),
+                      (CARD, grad(34, 76, 78, 38, (0, "#5BF5C0"), (0.5, "#49BEFF"), (1, "#A47BFF")), 1, 9, 0, 0, 1),
+                      (MARK, "#0A0F24", 1, 9, 0, 0, 1)])
+    out["gold"] = ("#0F0E0C",
+                   [(BACK, "#C9A04A", 0.5, -14, 0, 0, 1),
+                    (CARD, grad(34, 38, 78, 76, (0, "#FCEBB4"), (0.5, "#E3B85C"), (1, "#B5852B")), 1, 9, 0, 0, 1),
+                    (MARK, "#1A1408", 1, 9, 0, 0, 1)])
+    return out
+
+
+def _fill(fill, alpha, pad):
+    a = f' android:fillAlpha="{alpha}"' if alpha != 1 else ""
+    if isinstance(fill, str): return f' android:fillColor="{fill}"{a}', ""
+    x1, y1, x2, y2 = fill["box"]
+    items = "".join(f'{pad}            <item android:offset="{round(o, 4)}" android:color="{c}" />\n' for o, c in fill["stops"])
+    return a, (f'{pad}    <aapt:attr name="android:fillColor">\n{pad}        <gradient android:type="linear" android:startX="{x1}" android:startY="{y1}" android:endX="{x2}" android:endY="{y2}">\n'
+               f'{items}{pad}        </gradient>\n{pad}    </aapt:attr>\n')
+
+
+def _vector(layers):
+    s = ('<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by tools/restyle/make.py icons. -->\n'
+         '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"\n'
+         '    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n')
+    for d, fill, alpha, turn, dx, dy, k in layers:
+        placed = turn or dx or dy or k != 1
+        pad = "        " if placed else "    "
+        if placed:
+            at = f' android:pivotX="54" android:pivotY="54" android:rotation="{turn}"' + (f' android:translateX="{dx}" android:translateY="{dy}"' if dx or dy else "") if k == 1 else \
+                f' android:translateX="{dx}" android:translateY="{dy}" android:rotation="{turn}" android:scaleX="{k}" android:scaleY="{k}"'
+            s += f"    <group{at}>\n"
+        attr, child = _fill(fill, alpha, pad)
+        s += f'{pad}<path{attr} android:pathData="{d}"' + (f">\n{child}{pad}</path>\n" if child else " />\n")
+        if placed: s += "    </group>\n"
+    return s + "</vector>\n"
+
+
+def _svg(name, bg, layers, colours):
+    """The same icon as an SVG, for the preview page."""
+    defs, body, n = "", "", 0
+
+    def paint(fill):
+        nonlocal defs, n
+        if isinstance(fill, str): return colours.get(fill, fill)
+        n += 1; x1, y1, x2, y2 = fill["box"]
+        stops = "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in fill["stops"])
+        defs += f'<linearGradient id="{name}{n}" gradientUnits="userSpaceOnUse" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">{stops}</linearGradient>'
+        return f"url(#{name}{n})"
+
+    body += f'<path d="{FULL}" fill="{paint(bg)}"/>'
+    for d, fill, alpha, turn, dx, dy, k in layers:
+        tf = f"translate({dx} {dy}) rotate({turn} 54 54)" if k == 1 else f"translate({dx} {dy}) rotate({turn}) scale({k})"
+        body += f'<path d="{d}" fill="{paint(fill)}" fill-opacity="{alpha}" transform="{tf}"/>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72"><defs>{defs}</defs>{body}</svg>'
+
+
+def icons():
+    made = icon_set()
+    head = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Generated by tools/restyle/make.py icons. -->\n'
+    values = head + "<resources>\n"
+    for old in list((RES / "drawable").glob("ic_icon_*.xml")) + list((RES / "mipmap-anydpi-v26").glob("ic_icon_*.xml")): old.unlink()
+    for name, (bg, layers) in made.items():
+        (RES / f"drawable/ic_icon_{name}_fg.xml").write_text(_vector(layers), encoding="utf-8", newline="\n")
+        if isinstance(bg, str) and bg.startswith("@"): back = bg
+        elif isinstance(bg, str):
+            values += f'    <color name="icon_{name}_bg">{bg}</color>\n'; back = f"@color/icon_{name}_bg"
+        else:
+            (RES / f"drawable/ic_icon_{name}_bg.xml").write_text(_vector([(FULL, bg, 1, 0, 0, 0, 1)]), encoding="utf-8", newline="\n")
+            back = f"@drawable/ic_icon_{name}_bg"
+        (RES / f"mipmap-anydpi-v26/ic_icon_{name}.xml").write_text(
+            head + '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+            f'    <background android:drawable="{back}" />\n    <foreground android:drawable="@drawable/ic_icon_{name}_fg" />\n'
+            '    <monochrome android:drawable="@drawable/ic_launcher_mono" />\n</adaptive-icon>\n', encoding="utf-8", newline="\n")
+    # Ark's own pink, whatever the phone: ic_launcher itself is the wallpaper's colours from Android 12 on.
+    (RES / "mipmap-anydpi-v26/ic_icon_ark.xml").write_text(
+        head + '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@color/ic_bg" />\n    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
+        '    <monochrome android:drawable="@drawable/ic_launcher_mono" />\n</adaptive-icon>\n', encoding="utf-8", newline="\n")
+    (RES / "mipmap-anydpi-v31").mkdir(exist_ok=True)
+    (RES / "mipmap-anydpi-v31/ic_launcher.xml").write_text((RES / "mipmap-anydpi-v26/ic_icon_wall.xml").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    # Before Android 12 there are no wallpaper colours: the same pink as Ark's own.
+    wall = {"bg": ("#1B1018", "@android:color/system_neutral1_900"), "card": ("#FFD3E6", "@android:color/system_accent1_100"),
+            "mark": ("#7A1F4C", "@android:color/system_accent1_800"), "back": ("#FF5DA2", "@android:color/system_accent3_400")}
+    values += "".join(f'    <color name="icon_wall_{k}">{v[0]}</color>\n' for k, v in wall.items())
+    values += '    <array name="icon_hues">\n' + "".join(f"        <item>@mipmap/ic_icon_h{i}</item>\n" for i in range(24)) + "    </array>\n"
+    (RES / "values/icons.xml").write_text(values + "</resources>\n", encoding="utf-8", newline="\n")
+    (RES / "values-v31/icons.xml").write_text(
+        head + "<resources>\n" + "".join(f'    <color name="icon_wall_{k}">{v[1]}</color>\n' for k, v in wall.items()) + "</resources>\n", encoding="utf-8", newline="\n")
+
+    # One launcher entry per icon; Ark keeps a single one switched on (ui/Icons.kt). The first has the name
+    # the app's one entry always had, so the icon people already have on their home screen stays where it is.
+    entries = [("MainActivity", "ic_launcher", True), ("icon.Ark", "ic_icon_ark", False)]
+    entries += [("icon." + n.capitalize(), f"ic_icon_{n}", False) for n in made if n != "wall"]
+    block = ""
+    for alias, res, on in entries:
+        block += (f'        <activity-alias android:name=".{alias}" android:targetActivity=".BrowserActivity" android:exported="true"\n'
+                  f'            android:enabled="{str(on).lower()}" android:icon="@mipmap/{res}" android:roundIcon="@mipmap/{res}">\n'
+                  '            <intent-filter>\n                <action android:name="android.intent.action.MAIN" />\n'
+                  '                <category android:name="android.intent.category.LAUNCHER" />\n'
+                  '                <category android:name="android.intent.category.APP_BROWSER" />\n            </intent-filter>\n'
+                  '            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />\n        </activity-alias>\n')
+    manifest = ROOT / "app/src/main/AndroidManifest.xml"
+    text = manifest.read_text(encoding="utf-8")
+    a, b = "        <!-- icons: generated by tools/restyle/make.py -->\n", "        <!-- icons: end -->\n"
+    manifest.write_text(text[:text.index(a) + len(a)] + block + text[text.index(b):], encoding="utf-8", newline="\r\n" if b"\r\n" in manifest.read_bytes() else "\n")
+    print(len(made), "icons,", len(entries), "launcher entries")
+
+    if len(sys.argv) > 2:
+        colours = {f"@color/icon_wall_{k}": v[0] for k, v in wall.items()}
+        cell = lambda n: (f'<figure><div class="row"><i class="c big">{_svg(n, *made[n], colours)}</i><i class="s big">{_svg(n + "s", *made[n], colours)}</i>'
+                          f'<i class="c">{_svg(n + "m", *made[n], colours)}</i><i class="c tiny">{_svg(n + "t", *made[n], colours)}</i></div><figcaption>{n}</figcaption></figure>')
+        page = ('<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:24px;font:14px system-ui;background:linear-gradient(90deg,#f3f3f5 50%,#1c1c1f 50%);display:grid;grid-template-columns:repeat(3,1fr);gap:22px}'
+                'figure{margin:0;background:#8882;border-radius:20px;padding:14px}figcaption{margin-top:8px;color:#888}.row{display:flex;gap:12px;align-items:center}'
+                'i{display:block;width:64px;height:64px;overflow:hidden}.big{width:128px;height:128px}.tiny{width:40px;height:40px}.c{border-radius:50%}.s{border-radius:28%}svg{display:block;width:100%;height:100%}</style>'
+                + "".join(cell(n) for n in made if not (n[0] == "h" and n[1:].isdigit() and int(n[1:]) % 6)))
+        out = pathlib.Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+        (out / "preview.html").write_text(page, encoding="utf-8")
+        print("preview:", out / "preview.html")
+
+
+{"fonts": fonts, "splash": splash, "icons": icons}[sys.argv[1]]()

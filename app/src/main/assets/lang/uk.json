@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "Вигляд %s видалено",
 "Customize": "Налаштувати",
 "This page can't be customized": "Цю сторінку не можна налаштувати",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Налаштувати сайт: код оформлення — meowarex · git.cafe/meowarex, з частинами із Zen Browser (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Налаштувати сайт: код оформлення — meowarex · git.cafe/meowarex, з частинами із Zen Browser (MPL 2.0)\n",
+"App icon": "Значок застосунку",
+"Original": "Оригінальний",
+"Pride": "Прайд",
+"Blossom": "Цвіт",
+"Aurora": "Сяйво",
+"Gold": "Золото",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "«Тема» бере кольори Ark. Новий значок з'явиться на головному екрані, коли ви вийдете з Ark; деякі головні екрани переносять його до списку застосунків."
 }

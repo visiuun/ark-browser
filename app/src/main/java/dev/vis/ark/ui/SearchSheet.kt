@@ -60,7 +60,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Search
 import dev.vis.ark.data.HistoryEntry
@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun SearchSheetContent(
-    activity: MainActivity,
+    activity: BrowserActivity,
     prefill: String,
     startPrivate: Boolean,
     newTab: Boolean,

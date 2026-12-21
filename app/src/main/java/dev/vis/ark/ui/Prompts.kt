@@ -164,7 +164,7 @@ fun PromptHost() {
                 PermissionDelegate.PERMISSION_LOCAL_NETWORK_ACCESS -> Sym.Language to "access devices on your local network".t
                 else -> Sym.Extension to "use an extra feature".t
             }
-            if (req.perm.permission == PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION) (Browser.host as? dev.vis.ark.MainActivity)?.askNotificationsOnce()
+            if (req.perm.permission == PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION) (Browser.host as? dev.vis.ark.BrowserActivity)?.askNotificationsOnce()
             PermissionDialog(icon, req.host, what,
                 onAllow = { req.r.complete(PermissionDelegate.ContentPermission.VALUE_ALLOW); done() },
                 onDeny = { req.r.complete(PermissionDelegate.ContentPermission.VALUE_DENY); done() })

@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "Tog bort utseendet för %s",
 "Customize": "Anpassa",
 "This page can't be customized": "Den här sidan kan inte anpassas",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Anpassa webbplats: kod för omstylning av meowarex · git.cafe/meowarex, med delar från Zen Browser (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Anpassa webbplats: kod för omstylning av meowarex · git.cafe/meowarex, med delar från Zen Browser (MPL 2.0)\n",
+"App icon": "Appikon",
+"Original": "Original",
+"Pride": "Pride",
+"Blossom": "Blomma",
+"Aurora": "Norrsken",
+"Gold": "Guld",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema tar Arks färger. Startskärmen visar den nya ikonen när du lämnar Ark, och vissa startskärmar flyttar den till applistan."
 }

@@ -147,6 +147,7 @@ Two home-screen **widgets** come with Ark: a search bar (with a private-tab butt
 Built on Google's Material 3 Expressive: connected button groups, spring motion, expressive shapes, wavy progress. **Settings › Customise appearance** has a screen of its own:
 
 - **Colour**: your wallpaper's colours (Material You, Android 12+), Ark pink, one of twelve presets, or any colour you mix from hue, saturation and brightness or type as a hex code, with a live preview. **Palette style** makes Ark's own and custom themes balanced, vibrant or expressive.
+- **App icon**: nine icons to choose from. **Theme** follows the colour you picked above, **Original** is Ark's own pink, and there are Light, Dark, Pride, Blossom, Sunset, Aurora and Gold. The home screen shows the new icon after you leave Ark.
 - **Text**: the phone's own font, or Google Sans Flex as it is, **Chunky** or **Tall**, with sharp or rounded edges. **Lexend** and **OpenDyslexic** are there for easier reading. Websites keep their own fonts unless they match Ark.
 - **Card style**: the home page's cards filled, outlined or plain.
 - **Effects**: bouncy Material Expressive motion or the calmer standard one, and haptic feedback on or off.

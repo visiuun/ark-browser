@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "Vzhled webu %s odstraněn",
 "Customize": "Přizpůsobit",
 "This page can't be customized": "Tuto stránku nelze přizpůsobit",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Přizpůsobit web: kód úpravy vzhledu od meowarex · git.cafe/meowarex, s částmi ze Zen Browseru (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Přizpůsobit web: kód úpravy vzhledu od meowarex · git.cafe/meowarex, s částmi ze Zen Browseru (MPL 2.0)\n",
+"App icon": "Ikona aplikace",
+"Original": "Původní",
+"Pride": "Pride",
+"Blossom": "Květ",
+"Aurora": "Polární záře",
+"Gold": "Zlatá",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Motiv přebírá barvy Arku. Nová ikona se na domovské obrazovce objeví, až Ark opustíte; některé domovské obrazovky ji přesunou do seznamu aplikací."
 }

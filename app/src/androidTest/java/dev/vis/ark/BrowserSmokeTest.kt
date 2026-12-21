@@ -42,9 +42,9 @@ class BrowserSmokeTest {
     @Test fun linkFromAnotherAppLoadsAndIsSaved() {
         val title = "ArkSmoke${System.nanoTime()}"
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(page(title)))
-            .setClassName(inst.targetContext, MainActivity::class.java.name)
+            .setClassName(inst.targetContext, BrowserActivity::class.java.name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ActivityScenario.launch<MainActivity>(intent).use {
+        ActivityScenario.launch<BrowserActivity>(intent).use {
             waitFor("the page to load") { Browser.tabs.any { t -> t.title == title && !t.loading && t.progress == 100 } }
             val tab = onMain { Browser.tabs.first { t -> t.title == title } }
             assertEquals(tab.id, onMain { Browser.currentId })
@@ -73,7 +73,7 @@ class BrowserSmokeTest {
     }
 
     @Test fun backgroundTabsUnloadAndComeBack() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(BrowserActivity::class.java).use {
             val made = onMain { (1..9).map { i -> Browser.newTab(page("Unload$i"), select = true) } }
             waitFor("pages and their saved state") { made.all { t -> !t.loading && t.progress == 100 && t.state != null } }
             onMain { Browser.select(made.last()); Browser.sleepCheck(2) } // as when Android reports low memory
@@ -87,7 +87,7 @@ class BrowserSmokeTest {
     }
 
     @Test fun manyTabsOpenAndCloseWithoutCrashing() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(BrowserActivity::class.java).use {
             val made = onMain { (1..12).map { i -> Browser.newTab(page("Stress$i"), select = i % 3 == 0) } }
             waitFor("all pages") { made.all { t -> !t.loading && t.progress == 100 } }
             onMain { made.shuffled().forEach { t -> Browser.close(t, undoable = false) } }

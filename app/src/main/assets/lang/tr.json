@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "%s görünümü kaldırıldı",
 "Customize": "Özelleştir",
 "This page can't be customized": "Bu sayfa özelleştirilemez",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Siteyi özelleştir: yeniden biçimlendirme kodu meowarex · git.cafe/meowarex, Zen Browser'dan parçalarla (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Siteyi özelleştir: yeniden biçimlendirme kodu meowarex · git.cafe/meowarex, Zen Browser'dan parçalarla (MPL 2.0)\n",
+"App icon": "Uygulama simgesi",
+"Original": "Orijinal",
+"Pride": "Onur",
+"Blossom": "Çiçek",
+"Aurora": "Aurora",
+"Gold": "Altın",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Tema, Ark'ın renklerini alır. Yeni simge, Ark'tan çıktığınızda ana ekranda görünür; bazı ana ekranlar onu uygulama listesine taşır."
 }

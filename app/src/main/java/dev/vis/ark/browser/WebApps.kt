@@ -112,7 +112,7 @@ object WebApps {
         val f = iconFile(ctx, app.id)
         val b = if (f.exists()) BitmapFactory.decodeFile(f.path) else null
         return when {
-            b == null -> Icon.createWithResource(ctx, dev.vis.ark.R.mipmap.ic_launcher)
+            b == null -> Icon.createWithResource(ctx, dev.vis.ark.ui.AppIcon.art(ctx))
             Prefs.getString("webapp.adaptive.${app.id}") == "1" -> Icon.createWithAdaptiveBitmap(b)
             else -> Icon.createWithAdaptiveBitmap(padded(b, app.background ?: android.graphics.Color.WHITE))
         }

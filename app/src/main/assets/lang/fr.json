@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "Apparence de %s supprimée",
 "Customize": "Personnaliser",
 "This page can't be customized": "Cette page ne peut pas être personnalisée",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Personnaliser le site : code de restylage par meowarex · git.cafe/meowarex, avec des parties de Zen Browser (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Personnaliser le site : code de restylage par meowarex · git.cafe/meowarex, avec des parties de Zen Browser (MPL 2.0)\n",
+"App icon": "Icône de l’app",
+"Original": "Originale",
+"Pride": "Fierté",
+"Blossom": "Fleur",
+"Aurora": "Aurore",
+"Gold": "Or",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Thème reprend les couleurs d’Ark. L’écran d’accueil affiche la nouvelle icône une fois Ark quitté, et certains écrans d’accueil la déplacent dans la liste des apps."
 }

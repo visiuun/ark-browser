@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "已移除 %s 的外观",
 "Customize": "自定义",
 "This page can't be customized": "此页面无法自定义",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "自定义网站：重设样式代码来自 meowarex · git.cafe/meowarex，部分来自 Zen Browser (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "自定义网站：重设样式代码来自 meowarex · git.cafe/meowarex，部分来自 Zen Browser (MPL 2.0)\n",
+"App icon": "应用图标",
+"Original": "原版",
+"Pride": "彩虹",
+"Blossom": "粉樱",
+"Aurora": "极光",
+"Gold": "金色",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "“主题”会跟随 Ark 的颜色。离开 Ark 后，主屏幕会显示新图标；部分主屏幕会把它移到应用列表。"
 }

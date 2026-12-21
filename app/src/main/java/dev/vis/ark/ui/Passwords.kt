@@ -58,7 +58,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Req
 import dev.vis.ark.data.Prefs
@@ -292,7 +292,7 @@ fun copySecret(ctx: android.content.Context, label: String, text: String, sensit
 }
 
 @Composable
-fun PasswordsScreen(activity: MainActivity, onBack: () -> Unit) {
+fun PasswordsScreen(activity: BrowserActivity, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var unlocked by remember { mutableStateOf(!activity.canAuthenticate()) }
     var tab by remember { mutableStateOf(VaultTab.Passwords) }

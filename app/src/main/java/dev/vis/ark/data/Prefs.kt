@@ -88,6 +88,7 @@ object Prefs {
     var colorSource by Pref("colorSource", 1)      // colours: 0 Ark's own, 1 the wallpaper's (Android 12+, else Ark's), 2 from customSeed
     var customSeed by Pref("customSeed", 0xFFFF5A36.toInt()) // ARGB colour the custom theme is built from
     var paletteStyle by Pref("paletteStyle", 0)    // how colourful: 0 balanced, 1 vibrant, 2 expressive
+    var appIcon by Pref("appIcon", 0)              // the app icon: 0 in Ark's colours, 1 the original pink, 2… the styles of ui/Icons.kt
     var fontStyle by Pref("fontStyle", 0)          // 0 the phone's font, then Google Sans Flex: 1 as it is, 2 chunky, 3 tall
     var fontRounded by Pref("fontRounded", true)   // Google Sans Flex with rounded ends
     var readingFont by Pref("readingFont", 0)      // replaces the font: 0 none, 1 Lexend, 2 OpenDyslexic

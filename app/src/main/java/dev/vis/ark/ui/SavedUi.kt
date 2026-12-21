@@ -41,7 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Tab
 import dev.vis.ark.data.Prefs
@@ -126,7 +126,7 @@ private fun EditBookmarkDialog(item: Saved.Item, onDone: () -> Unit) {
 
 /** Bookmarks (by folder) and the reading list (unread first), with import and export of a bookmarks file. */
 @Composable
-fun SavedScreen(activity: MainActivity, onBack: () -> Unit) {
+fun SavedScreen(activity: BrowserActivity, onBack: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     var reading by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }

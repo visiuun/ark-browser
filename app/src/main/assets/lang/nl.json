@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "Uiterlijk van %s verwijderd",
 "Customize": "Aanpassen",
 "This page can't be customized": "Deze pagina kan niet worden aangepast",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Site aanpassen: restylecode door meowarex · git.cafe/meowarex, met delen van Zen Browser (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "Site aanpassen: restylecode door meowarex · git.cafe/meowarex, met delen van Zen Browser (MPL 2.0)\n",
+"App icon": "App-pictogram",
+"Original": "Origineel",
+"Pride": "Pride",
+"Blossom": "Bloesem",
+"Aurora": "Noorderlicht",
+"Gold": "Goud",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "Thema neemt de kleuren van Ark over. Je startscherm toont het nieuwe pictogram zodra je Ark verlaat; sommige startschermen verplaatsen het naar de app-lijst."
 }

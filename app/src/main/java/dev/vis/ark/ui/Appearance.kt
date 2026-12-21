@@ -87,7 +87,7 @@ private val PresetShapes: List<RoundedPolygon> = listOf(
     MaterialShapes.Pentagon, MaterialShapes.Cookie12Sided, MaterialShapes.Clover8Leaf, MaterialShapes.Diamond,
 )
 
-/** Settings › Appearance: theme, colours, font, layout, effects and how websites look. */
+/** Settings › Appearance: theme, colours, app icon, font, layout, effects and how websites look. */
 @Composable
 fun AppearanceScreen(onBack: () -> Unit, onSites: () -> Unit) {
     val haptics = LocalHapticFeedback.current
@@ -143,6 +143,9 @@ fun AppearanceScreen(onBack: () -> Unit, onSites: () -> Unit) {
                     enabled = source != 1,
                 ) { tick(); Prefs.paletteStyle = it }
             }
+
+            item { SectionLabel("App icon".t) }
+            item { IconPicker { haptics.performHapticFeedback(HapticFeedbackType.Confirm); Prefs.appIcon = it } }
 
             item { SectionLabel("Text".t) }
             item {

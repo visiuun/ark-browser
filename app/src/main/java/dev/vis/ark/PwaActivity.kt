@@ -238,7 +238,7 @@ class PwaActivity : ComponentActivity(), Host {
     // ------------------------------------------------------------ Host
 
     override fun openArk() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        startActivity(Intent(this, BrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 
     override fun requestAndroidPermissions(perms: Array<String>, cb: (Boolean) -> Unit) {
@@ -301,7 +301,7 @@ class PwaShareActivity : ComponentActivity() {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
         val title = intent.getStringExtra(Intent.EXTRA_SUBJECT)
         if (app != null) startActivity(WebApps.launchIntent(this, app, WebApps.shareUrl(app, title, text)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        else startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        else startActivity(Intent(this, BrowserActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
 }

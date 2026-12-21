@@ -1087,5 +1087,12 @@
 "Removed the look of %s": "%s의 모습을 삭제했습니다",
 "Customize": "맞춤설정",
 "This page can't be customized": "이 페이지는 맞춤설정할 수 없습니다",
-"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "사이트 맞춤설정: 스타일 변경 코드 meowarex · git.cafe/meowarex, 일부는 Zen Browser에서 가져옴 (MPL 2.0)\n"
+"Customize site: restyle code by meowarex · git.cafe/meowarex, with parts from Zen Browser (MPL 2.0)\n": "사이트 맞춤설정: 스타일 변경 코드 meowarex · git.cafe/meowarex, 일부는 Zen Browser에서 가져옴 (MPL 2.0)\n",
+"App icon": "앱 아이콘",
+"Original": "기본",
+"Pride": "프라이드",
+"Blossom": "블로섬",
+"Aurora": "오로라",
+"Gold": "골드",
+"Theme takes Ark's colours. Your home screen shows a new icon after you leave Ark, and some home screens move it to the app list.": "'테마'는 Ark의 색상을 따릅니다. 새 아이콘은 Ark를 나가면 홈 화면에 표시되며, 일부 홈 화면에서는 앱 목록으로 옮겨질 수 있습니다."
 }

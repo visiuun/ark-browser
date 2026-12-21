@@ -57,7 +57,7 @@ import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.browser.Browser
 import dev.vis.ark.browser.Downloads
 import dev.vis.ark.browser.Req
@@ -75,7 +75,7 @@ sealed interface Sheet {
 }
 
 @Composable
-fun ArkRoot(activity: MainActivity) {
+fun ArkRoot(activity: BrowserActivity) {
     val cs = MaterialTheme.colorScheme
     var sheet by remember { mutableStateOf<Sheet?>(null) }
     var lastSheet by remember { mutableStateOf<Sheet?>(null) }
@@ -96,15 +96,15 @@ fun ArkRoot(activity: MainActivity) {
     LaunchedEffect(Prefs.fontStyle, Prefs.fontRounded, Prefs.readingFont) { dev.vis.ark.browser.Restyler.changed() }
 
     // Intents asking for the search sheet (launcher shortcut, assist, …)
-    LaunchedEffect(MainActivity.pendingSearch) {
-        MainActivity.pendingSearch?.let {
+    LaunchedEffect(BrowserActivity.pendingSearch) {
+        BrowserActivity.pendingSearch?.let {
             sheet = if (it == "\u0000private") Sheet.Search(private = true) else Sheet.Search(it)
-            MainActivity.pendingSearch = null
+            BrowserActivity.pendingSearch = null
         }
     }
     // "Update available" notification → Settings, where the update card lives.
-    LaunchedEffect(MainActivity.pendingUpdate) {
-        if (MainActivity.pendingUpdate) { sheet = null; switcher = false; screen = Screen.Settings; MainActivity.pendingUpdate = false }
+    LaunchedEffect(BrowserActivity.pendingUpdate) {
+        if (BrowserActivity.pendingUpdate) { sheet = null; switcher = false; screen = Screen.Settings; BrowserActivity.pendingUpdate = false }
     }
     // Fix a mistyped address: the search sheet with the failed address in it, loading in the same tab.
     fun editFailed(t: dev.vis.ark.browser.Tab) {
@@ -127,12 +127,12 @@ fun ArkRoot(activity: MainActivity) {
     // Fresh install / no tabs: open straight into search like Arc (or load the homepage).
     // Not when another app started Ark to open a link: that link's tab is about to appear.
     LaunchedEffect(Unit) {
-        if (Prefs.autoKeyboard && Browser.tabs.isEmpty() && sheet == null && homepageUrl() == null && !MainActivity.launchedWithLink) sheet = Sheet.Search()
-        MainActivity.launchedWithLink = false
+        if (Prefs.autoKeyboard && Browser.tabs.isEmpty() && sheet == null && homepageUrl() == null && !BrowserActivity.launchedWithLink) sheet = Sheet.Search()
+        BrowserActivity.launchedWithLink = false
     }
     // A link from another app opened a tab: show it, not whatever sheet or screen was on top.
-    LaunchedEffect(MainActivity.openedFromIntent) {
-        if (MainActivity.openedFromIntent > 0) { sheet = null; switcher = false; screen = Screen.None; finding = false }
+    LaunchedEffect(BrowserActivity.openedFromIntent) {
+        if (BrowserActivity.openedFromIntent > 0) { sheet = null; switcher = false; screen = Screen.None; finding = false }
     }
     // With a homepage set there's no empty home screen: show the page whenever no tab is open.
     LaunchedEffect(Browser.current == null, switcher, Prefs.homeMode, Prefs.homeUrl) {
@@ -140,15 +140,15 @@ fun ArkRoot(activity: MainActivity) {
         if (Browser.current == null && !switcher && home != null) Browser.newTab(home)
     }
 
-    LaunchedEffect(MainActivity.snack) {
-        val s = MainActivity.snack ?: return@LaunchedEffect
+    LaunchedEffect(BrowserActivity.snack) {
+        val s = BrowserActivity.snack ?: return@LaunchedEffect
         snackHost.currentSnackbarData?.dismiss()
         // Material's short duration (4 s) for every note, with or without a button: the long one (10 s) lingers
         // too much for "Closed tab". Going through SnackbarDuration also applies the system's accessibility
         // timeout, for people who need longer to reach the button.
         val res = snackHost.showSnackbar(s.message, s.action, withDismissAction = false, duration = SnackbarDuration.Short)
         if (res == SnackbarResult.ActionPerformed) s.onAction?.invoke()
-        if (MainActivity.snack?.id == s.id) MainActivity.snack = null
+        if (BrowserActivity.snack?.id == s.id) BrowserActivity.snack = null
     }
     LaunchedEffect(Downloads.active.size) { if (Downloads.active.isNotEmpty()) activity.askNotificationsOnce() }
 
@@ -301,7 +301,7 @@ fun ArkRoot(activity: MainActivity) {
 
     // Settings › Appearance › "Hide bar while scrolling": the page runs underneath the bottom bar (GeckoView's
     // dynamic toolbar), and the bar slides away as you scroll down and comes back when you scroll up.
-    val barShown = !handover && !Browser.fullscreen && !MainActivity.inPip && !(ime && sheet == null && !finding && tab != null)
+    val barShown = !handover && !Browser.fullscreen && !BrowserActivity.inPip && !(ime && sheet == null && !finding && tab != null)
     val collapsible = Prefs.autoHideBar && barShown
     val barPx = remember { mutableIntStateOf(0) }
     val hide = animateFloatAsState(
@@ -318,7 +318,7 @@ fun ArkRoot(activity: MainActivity) {
     androidx.compose.material3.Surface(color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().imePadding()) {
-            if (!Browser.fullscreen && !MainActivity.inPip) Box(Modifier.fillMaxWidth().background(statusColor).windowInsetsTopHeight(WindowInsets.statusBars))
+            if (!Browser.fullscreen && !BrowserActivity.inPip) Box(Modifier.fillMaxWidth().background(statusColor).windowInsetsTopHeight(WindowInsets.statusBars))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val epoch = Browser.viewEpoch
                 // An add-on's panel is a page of its own: only one page is ever on screen at a time.
@@ -411,7 +411,7 @@ fun ArkRoot(activity: MainActivity) {
                     onGesture = { gesture(it) },
                 )
             }
-            if (handover && !Browser.fullscreen && !MainActivity.inPip && !ime) LockedBar(onUnlock = {
+            if (handover && !Browser.fullscreen && !BrowserActivity.inPip && !ime) LockedBar(onUnlock = {
                 activity.authenticate("Unlock Ark".t) { ok -> if (ok) Prefs.handover = false }
             })
         }
@@ -508,7 +508,7 @@ fun ArkRoot(activity: MainActivity) {
 }
 
 @Composable
-private fun ListenPill(activity: MainActivity, t: dev.vis.ark.browser.Tab, modifier: Modifier) {
+private fun ListenPill(activity: BrowserActivity, t: dev.vis.ark.browser.Tab, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
     val L = dev.vis.ark.browser.Listen
     val mine = L.tab === t

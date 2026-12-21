@@ -182,7 +182,7 @@ object Listen {
             override fun onSkipToNext() = next()
             override fun onSkipToPrevious() = previous()
         })
-        val open = Intent(ctx, dev.vis.ark.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val open = Intent(ctx, dev.vis.ark.BrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         s.setSessionActivity(PendingIntent.getActivity(ctx, 2, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         session = s
         return s

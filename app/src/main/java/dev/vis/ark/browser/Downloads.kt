@@ -26,7 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import dev.vis.ark.MainActivity
+import dev.vis.ark.BrowserActivity
 import dev.vis.ark.R
 import dev.vis.ark.data.Prefs
 import org.json.JSONArray
@@ -374,7 +374,7 @@ object Notifier : WebNotificationDelegate {
         val key = notification.tag.ifBlank { "n${nextWebId}" }
         val id = web[key]?.first ?: nextWebId++
         web[key] = id to notification
-        val open = Intent(ctx, MainActivity::class.java).setAction(MainActivity.ACTION_WEB_NOTIFICATION).putExtra("tag", key)
+        val open = Intent(ctx, BrowserActivity::class.java).setAction(BrowserActivity.ACTION_WEB_NOTIFICATION).putExtra("tag", key)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(ctx, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, WEB).setSmallIcon(R.drawable.ic_stat_ark)
