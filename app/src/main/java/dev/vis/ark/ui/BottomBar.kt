@@ -83,7 +83,7 @@ fun BottomBar(
     Column(
         Modifier
             .fillMaxWidth()
-            .glass(bg, androidx.compose.ui.graphics.RectangleShape, fade = if (dev.vis.ark.data.Prefs.glassFade) 64.dp else 0.dp)
+            .glass(bg, androidx.compose.ui.graphics.RectangleShape, fade = if (dev.vis.ark.data.Prefs.glassFade) ({ 64.dp * (1f - hidden().coerceIn(0f, 1f)) }) else null)
             .pointerInput(Unit) {
                 var dx = 0f; var dy = 0f
                 detectDragGestures(

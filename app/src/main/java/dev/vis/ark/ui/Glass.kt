@@ -88,7 +88,7 @@ fun Modifier.glassSource(): Modifier {
  * top edge ([shape] is then not applied).
  */
 @Composable
-fun Modifier.glass(color: Color, shape: Shape, fade: Dp = 0.dp, frame: () -> Float = { 0f }): Modifier {
+fun Modifier.glass(color: Color, shape: Shape, fade: (() -> Dp)? = null, frame: () -> Float = { 0f }): Modifier {
     val state = LocalGlass.current ?: return this.background(color, shape)
     val layer = rememberGraphicsLayer()
     val base = androidx.compose.material3.MaterialTheme.colorScheme.surface
@@ -97,14 +97,16 @@ fun Modifier.glass(color: Color, shape: Shape, fade: Dp = 0.dp, frame: () -> Flo
     // Settings › Appearance › Glass strength: weaker glass blurs less and keeps less of its own colour.
     val strength = Prefs.glassStrength.coerceIn(GLASS_MIN, GLASS_MAX)
     val blur = with(LocalDensity.current) { 22.dp.toPx() } * strength
-    val fadePx = with(LocalDensity.current) { fade.toPx() }
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var at by remember { mutableStateOf(Offset.Zero) }
     return this
         .onGloballyPositioned { coords = it; at = it.positionInRoot() }
-        .then(if (fadePx > 0f) Modifier else Modifier.clip(shape))
+        .then(if (fade != null) Modifier else Modifier.clip(shape))
         .drawBehind {
             frame(); at
+            // Read here, not while composing: a bar that slides away takes its fade with it frame by frame.
+            val fadePx = fade?.invoke()?.toPx() ?: 0f
+            if (size.height + fadePx < 1f) return@drawBehind
             val me = coords?.takeIf { it.isAttached }?.positionInRoot() ?: at
             val area = IntSize(size.width.roundToInt(), (size.height + fadePx).roundToInt())
             val tint = color.copy(alpha = color.alpha * (TINT * strength).coerceAtMost(0.8f))

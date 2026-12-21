@@ -5,7 +5,7 @@
 # Ark: a fast, private Android browser with the Arc layout
 
 **An Arc Search–style web browser for Android, built on Firefox's GeckoView engine, in Material 3 Expressive.**
-Built-in ad blocker, Firefox add-ons, AI summaries, spaces, profiles and installable web apps. No ads, no tracking, no account.
+Built-in ad blocker, Firefox add-ons, AI summaries, spaces, profiles and installable web apps. Almost everything you see can be changed. No ads, no tracking, no account.
 
 <a href="https://github.com/visiuun/ark-browser/releases/latest/download/Ark.apk">
   <img src="https://img.shields.io/badge/Download-APK-white?style=for-the-badge&logo=android&logoColor=black&labelColor=white&color=black" alt="Download the Ark browser APK for Android">
@@ -37,7 +37,7 @@ Problem    Arc Search on Android has the nicest layout of any mobile browser, an
 Ark        The same layout, rebuilt on Mozilla's GeckoView, the real Firefox engine. The menu,
            the tab bar and the new-tab sheet match Arc's shape and gestures, but location, camera,
            microphone, downloads, notifications, file pickers, web apps and Firefox add-ons all
-           work. Material 3 Expressive throughout, with a true-black OLED mode.
+           work. Material 3 Expressive throughout, and nearly all of it adjustable.
 
 Setup      Install Ark.apk and open it. Optionally set it as your default browser from Settings.
            That's it: no account, no setup, no Google Play Services.
@@ -58,6 +58,7 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 | **Web apps** | Install sites as apps with their own icon and window |
 | **Reader tools** | Reading mode, Listen (read aloud), translate on device |
 | **Customize site** | Any website in Ark's own theme, tinted, or with light and dark swapped; its font, letters and zoom; hide parts of it for good |
+| **Yours to shape** | Colours, fonts, corners, sizes, app icon, frosted glass, the menu, the gestures, the tab switcher, the home page and how every website looks: all adjustable. See [Make it yours](#make-it-yours) |
 | **Themes** | Material You or any colour in three palette styles, a choice of fonts, adjustable interface size and corners, OLED black, dark mode for every site |
 | **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock, profile locks |
 | **Encrypted backup** | Everything important in one password-protected file |
@@ -144,13 +145,23 @@ Two home-screen **widgets** come with Ark: a search bar (with a private-tab butt
 
 ## Make it yours
 
+Ark is meant to be taken apart and put back together your way. There is very little in it you can't change:
+
+- **How Ark looks**: colour, palette, app icon, font, corners, sizes, motion, glass. All below.
+- **What the menu holds**: Settings › Customise menu moves, adds or removes every tile and row.
+- **What every gesture does**: each swipe along the bar and each long-press, in Settings › Menu & gestures.
+- **How tabs are shown**: cards, grid or list, grouped by site or not, controls at the top or the bottom.
+- **What the home page is**: the dashboard with the cards you pick, a blank page with the logo, or any page.
+- **How websites look**: one site at a time with [Customize site](#reader-tools), or all of them at once.
+
 Built on Google's Material 3 Expressive: connected button groups, spring motion, expressive shapes, wavy progress. **Settings › Customise appearance** has a screen of its own:
 
 - **Colour**: your wallpaper's colours (Material You, Android 12+), Ark pink, one of twelve presets, or any colour you mix from hue, saturation and brightness or type as a hex code, with a live preview. **Palette style** makes Ark's own and custom themes balanced, vibrant or expressive.
 - **App icon**: nine icons to choose from. **Theme** follows the colour you picked above, **Original** is Ark's own pink, and there are Light, Dark, Pride, Blossom, Sunset, Aurora and Gold. The home screen shows the new icon after you leave Ark.
-- **Text**: the phone's own font, or Google Sans Flex as it is, **Chunky** or **Tall**, with sharp or rounded edges. **Lexend** and **OpenDyslexic** are there for easier reading. Websites keep their own fonts unless they match Ark.
+- **Text**: Google Sans Flex as it is, **Chunky** (what a new install starts with) or **Tall**, with sharp or rounded edges, or the phone's own font. **Lexend** and **OpenDyslexic** are there for easier reading. Websites keep their own fonts unless they match Ark.
 - **Card style**: the home page's cards filled, outlined or plain.
 - **Effects**: bouncy Material Expressive motion or the calmer standard one, and haptic feedback on or off.
+- **Frosted glass** (experimental, Android 12+): the bottom bar, the menus and the find bar blur what is behind them, web pages included. **Gradient glass** lets the bar fade from sharp to fully frosted with no edge, and **Glass strength** sets how much it blurs and how much shows through. Pages can scroll less smoothly with it on, and protected or HDR video may not play.
 - **Interface size and text size** can be adjusted independently from 75% to 125%. Try 75% for a compact layout with 100% text. Website text size and Android's display settings stay separate.
 - **Corners**: from crisp to extra round; cards, sheets, settings and tab cards all follow.
 - **Theme**: system, light, dark, and a dedicated **OLED true-black** mode.

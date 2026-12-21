@@ -21,6 +21,10 @@ object Prefs {
     fun init(ctx: Context) {
         if (::sp.isInitialized) return
         sp = ctx.applicationContext.getSharedPreferences("ark", Context.MODE_PRIVATE)
+        // From 1.18.2 a new install starts in the Chunky font. Someone who already had Ark and never picked a
+        // font keeps the phone's own: their Ark doesn't change under them. Written down once, on the first
+        // start, which is the only time a new install can be told from an old one (nothing is stored yet).
+        if (!sp.contains("fontStyle")) sp.edit { putInt("fontStyle", if (sp.all.isEmpty()) 2 else 0) }
         // Older versions used one scale for both layout and text. Split it once on upgrade.
         if (!sp.contains("uiTextScale")) {
             sp.edit { putFloat("uiTextScale", sp.getFloat("uiScale", 1f)) }
@@ -89,7 +93,7 @@ object Prefs {
     var customSeed by Pref("customSeed", 0xFFFF5A36.toInt()) // ARGB colour the custom theme is built from
     var paletteStyle by Pref("paletteStyle", 1)    // how colourful: 0 balanced, 1 vibrant, 2 expressive
     var appIcon by Pref("appIcon", 0)              // the app icon: 0 in Ark's colours, 1 the original pink, 2… the styles of ui/Icons.kt
-    var fontStyle by Pref("fontStyle", 0)          // 0 the phone's font, then Google Sans Flex: 1 as it is, 2 chunky, 3 tall
+    var fontStyle by Pref("fontStyle", 2)          // 0 the phone's font, then Google Sans Flex: 1 as it is, 2 chunky, 3 tall
     var fontRounded by Pref("fontRounded", true)   // Google Sans Flex with rounded ends
     var readingFont by Pref("readingFont", 0)      // replaces the font: 0 none, 1 Lexend, 2 OpenDyslexic
     var cardStyle by Pref("cardStyle", 0)          // the home page's cards: 0 filled, 1 outlined, 2 none
