@@ -83,11 +83,7 @@ def splash():
 BACK = "M38,34h30a8,8 0 0 1 8,8v24a8,8 0 0 1 -8,8h-30a8,8 0 0 1 -8,-8v-24a8,8 0 0 1 8,-8z"
 CARD = "M42,38h28a8,8 0 0 1 8,8v22a8,8 0 0 1 -8,8h-28a8,8 0 0 1 -8,-8v-22a8,8 0 0 1 8,-8z"
 MARK = "M43,67 L54,47 L58,47 L69,67 L64.5,67 L56,51 L47.5,67 Z"
-HEART = "M0,4.6 C-7.4,-0.6 -6.2,-6 -3,-6 C-1.5,-6 -0.5,-5.1 0,-4 C0.5,-5.1 1.5,-6 3,-6 C6.2,-6 7.4,-0.6 0,4.6 Z"
-# A card as a cloud: three puffs on a rounded base, all drawn the same way round so that they fill as one shape.
-CLOUD = ("M45,56h22a10,10 0 0 1 0,20h-22a10,10 0 0 1 0,-20z M35,54a10.5,10.5 0 1 1 21,0a10.5,10.5 0 1 1 -21,0z "
-         "M44.5,48.5a13.5,13.5 0 1 1 27,0a13.5,13.5 0 1 1 -27,0z M59.5,56a9.5,9.5 0 1 1 19,0a9.5,9.5 0 1 1 -19,0z")
-SPARK = "M0,-5 C0.5,-1.5 1.5,-0.5 5,0 C1.5,0.5 0.5,1.5 0,5 C-0.5,1.5 -1.5,0.5 -5,0 C-1.5,-0.5 -0.5,-1.5 0,-5 Z"
+HEART = "M0,-3 C-2,-7.5 -9,-6.5 -9,-1 C-9,4 -3.5,7 0,10 C3.5,7 9,4 9,-1 C9,-6.5 2,-7.5 0,-3 Z"
 FULL = "M0,0h108v108h-108z"
 
 
@@ -121,10 +117,10 @@ def icon_set():
     out["dark"] = ("#000000", cards("#FFFFFF", "#000000", "#FFFFFF", 0.34))
     out["pride"] = (stripes(18, 90, ["#E40303", "#FF8C00", "#FFED00", "#008026", "#004DFF", "#750787"]),
                     cards("#FFFFFF", "#1B1018", "#FFFFFF", 0.62))
-    # Light pinks, the two cards as clouds.
-    out["blossom"] = (grad(0, 14, 0, 94, (0, "#FFE3EE"), (1, "#FFCFE2")),
-                      [(CLOUD, "#FFA6CA", 1, -10, -6, -6, 1), (CLOUD, "#FFF8FB", 1, 5, 0, 0, 1), (MARK, "#F0589A", 1, 5, 0, 1.5, 1),
-                       (SPARK, "#FFFFFF", 1, 0, 78, 36, 0.9), (SPARK, "#FFFFFF", 0.9, 0, 29, 74, 0.55)])
+    # Bubblegum pink, white cards, two small hearts.
+    out["blossom"] = (grad(0, 14, 0, 94, (0, "#FF9AC4"), (1, "#FF6BA8")),
+                      cards("#FFFFFF", "#F0478F", "#FFD3E6", 0.85)
+                      + [(HEART, "#FFFFFF", 0.95, 14, 31, 76, 0.5), (HEART, "#FFFFFF", 0.8, -12, 80, 34, 0.34)])
     out["sunset"] = (grad(0, 14, 0, 94, (0, "#4B2A9A"), (0.5, "#EE4F82"), (1, "#FFB23F")),
                      cards("#FFF6EA", "#45217F", "#FFFFFF", 0.42))
     out["aurora"] = (grad(0, 14, 0, 94, (0, "#0A0F24"), (1, "#111C40")),
