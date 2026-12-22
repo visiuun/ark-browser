@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.TextButton
 import dev.vis.ark.data.Prefs
+import dev.vis.ark.browser.AddonActions
 import dev.vis.ark.browser.AiSummary
 import android.content.ClipData
 import androidx.compose.foundation.background
@@ -482,8 +483,9 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
         InfoBlock(
             Sym.Shield,
             if (ubo?.metaData?.enabled == true) "Ad blocker on".t else "Ad blocker off".t,
-            if (ubo?.metaData?.enabled == true) "uBlock Origin is filtering ads on this page. Allow ads on this site from Settings › Filters & allowed sites.".t else "Turn on uBlock Origin in Settings.".t,
+            if (ubo?.metaData?.enabled == true) "uBlock Origin is filtering ads on this page. Tap to open its panel, where the power button turns it off or on for this site.".t else "Turn on uBlock Origin in Settings.".t,
             tint = cs.primary, index = 2, count = 3,
+            onClick = ubo?.takeIf { it.metaData.enabled }?.let { AddonActions.buttonOf(it, tab) }?.let { b -> { onDone(); b.run() } },
         )
 
         SectionLabel("Permissions".t)
@@ -565,10 +567,10 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
 }
 
 @Composable
-private fun InfoBlock(icon: String, title: String, body: String, tint: androidx.compose.ui.graphics.Color, index: Int, count: Int) {
+private fun InfoBlock(icon: String, title: String, body: String, tint: androidx.compose.ui.graphics.Color, index: Int, count: Int, onClick: (() -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     Surface(shape = segmentShape(index, count), color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
-        Row(Modifier.padding(18.dp)) {
+        Row((if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(18.dp)) {
             MIcon(icon, null, tint = tint, modifier = Modifier.size(26.dp))
             Spacer(Modifier.width(16.dp))
             Column {

@@ -133,6 +133,10 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
         if (!privateMode) SpacesRow(onCreate = { creating = true }, onEdit = { editing = it })
     }
 
+    // Tabs and Private melt into each other instead of switching colour at once.
+    val melt = MaterialTheme.motionScheme.slowEffectsSpec<androidx.compose.ui.graphics.Color>()
+    val glowTop by androidx.compose.animation.animateColorAsState(if (privateMode) cs.tertiaryContainer else cs.primaryContainer.copy(alpha = 0.55f), melt, label = "glowTop")
+    val glowBottom by androidx.compose.animation.animateColorAsState(if (privateMode) cs.tertiaryContainer.copy(alpha = 0.6f) else cs.secondaryContainer.copy(alpha = 0.5f), melt, label = "glowBottom")
     Box(
         Modifier
             .fillMaxSize()
@@ -140,9 +144,9 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        if (privateMode) cs.tertiaryContainer else cs.primaryContainer.copy(alpha = 0.55f),
+                        glowTop,
                         cs.surface,
-                        if (privateMode) cs.tertiaryContainer.copy(alpha = 0.6f) else cs.secondaryContainer.copy(alpha = 0.5f),
+                        glowBottom,
                     )
                 )
             )
@@ -166,22 +170,27 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
                 } else if (grid || searching) {
                     // One site's tabs together, each group under its name.
                     val groups = if (dev.vis.ark.data.Prefs.tabGroups) list.groupBy { siteName(it) }.toList().sortedByDescending { it.second.size > 1 } else listOf("" to list)
+                    // From the bottom up, with the tab used last nearest the thumb. The grid lays its items out upwards, so
+                    // everything goes in backwards: a site's tabs before its name.
+                    val upwards = byList && dev.vis.ark.data.Prefs.listBottom
                     LazyVerticalGrid(
-                        if (byList) GridCells.Adaptive(320.dp) else GridCells.Adaptive(160.dp), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (byList) 4.dp else 16.dp),
+                        if (byList) GridCells.Adaptive(320.dp) else GridCells.Adaptive(160.dp), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), reverseLayout = upwards,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (byList) 4.dp else 16.dp, if (upwards) Alignment.Bottom else Alignment.Top),
                     ) {
-                        groups.forEach { (site, tabs) ->
-                            if (site.isNotEmpty()) item(key = "g$site", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        (if (upwards) groups.sortedByDescending { g -> g.second.maxOf { it.lastUsed } } else groups).forEach { (site, tabs) ->
+                            val name = { if (site.isNotEmpty()) item(key = "g$site", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                                 Row(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text("$site · ${tabs.size}", style = MaterialTheme.typography.titleSmall, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 }
-                            }
-                            items(tabs, key = { it.id }) { t ->
+                            } }
+                            if (!upwards) name()
+                            items(if (upwards) thumbOrder(tabs) else tabs, key = { it.id }) { t ->
                                 val open = { Browser.select(t); onClose() }
                                 val flip = { privateMode = !privateMode }
                                 if (byList) TabRow(t, open, { Browser.close(t) }, onHold = { held = t }, onFlip = flip)
                                 else TabCard(t, compact = true, onOpen = open, onCloseTab = { Browser.close(t) }, onSpace = { moving = t }, onHold = { held = t }, onFlip = flip)
                             }
+                            if (upwards) name()
                         }
                     }
                 } else {
@@ -245,6 +254,13 @@ fun TabSwitcher(onClose: () -> Unit, onNewTab: (Boolean) -> Unit, onSettings: ()
                             },
                             leadingIcon = { MIcon(Sym.Public, null) }, trailingIcon = if (together && grid) ({ MIcon(Sym.Check, "Selected".t) }) else null,
                         )
+                        if (byList) {
+                            val low = dev.vis.ark.data.Prefs.listBottom
+                            androidx.compose.material3.DropdownMenuItem(
+                                { Text("Recent tabs at the bottom".t) }, { dev.vis.ark.data.Prefs.listBottom = !low; viewMenu = false },
+                                leadingIcon = { MIcon(Sym.History, null) }, trailingIcon = if (low) ({ MIcon(Sym.Check, "Selected".t) }) else null,
+                            )
+                        }
                     } }
                 }
                 Surface(onClick = { onNewTab(privateMode) }, shape = CircleShape, color = cs.surfaceContainerHighest, modifier = Modifier.width(118.dp).height(58.dp)) {
@@ -459,6 +475,9 @@ private fun TabCard(t: Tab, compact: Boolean, onOpen: () -> Unit, onCloseTab: ()
         }
     }
 }
+
+/** The list from the bottom up: the tab used last comes first (lowest), pinned ones last (at the top, as in the other views). */
+internal fun thumbOrder(tabs: List<Tab>): List<Tab> = tabs.sortedWith(compareBy<Tab> { it.pinned }.thenByDescending { it.lastUsed })
 
 /** The name tabs are grouped under: the site they're on. */
 private fun siteName(t: Tab): String = dev.vis.ark.browser.Fire.siteOf(t.url).ifBlank { t.displayTitle }

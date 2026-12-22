@@ -82,6 +82,7 @@ object Prefs {
     var tabGroups by Pref("tabGroups", false)      // tab switcher: tabs of one site together (grid and list)
     var tabSwipe by Pref("tabSwipe", 0)            // swiping a tab sideways in the grid or list: 0 closes it, 1 switches Tabs / Private
     var switcherBottom by Pref("switcherBottom", false) // tab switcher: Tabs / Private, spaces and search at the bottom, in thumb reach
+    var listBottom by Pref("listBottom", false)    // tab switcher's list: starts at the bottom, the tab used last nearest the thumb
     var autoKeyboard by Pref("autoKeyboard", true) // open Search and the keyboard when Ark starts with no tab
     var lockAfter by Pref("lockAfter", 0)          // app lock delay: 0 right away, 1 one minute, 2 five, 3 fifteen, 4 thirty
     var noScreenshots by Pref("noScreenshots", false) // FLAG_SECURE: no screenshots, recordings or screen sharing

@@ -8,8 +8,10 @@ import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.vis.ark.browser.PickedFiles
+import dev.vis.ark.browser.Tab
 import dev.vis.ark.ui.InterfaceDensity
 import dev.vis.ark.ui.spinDelta
+import dev.vis.ark.ui.thumbOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,5 +75,12 @@ class IssueRegressionTest {
         assertEquals(0f, spinDelta(right, -right, 10f), 0f)
         assertEquals(0f, spinDelta(Offset.Zero, right, 10f), 0f)
         assertTrue(spinDelta(Offset(-80f, 1f), Offset(-80f, -1f), 10f) in 1f..2f)
+    }
+
+    /** Laid out from the bottom up, so the first is the one nearest the thumb. */
+    @Test fun listFromTheBottomStartsWithTheTabUsedLast() {
+        fun tab(id: Long, used: Long, pin: Boolean = false) = Tab(id, false, "https://example.com/$id").apply { lastUsed = used; pinned = pin }
+        val tabs = listOf(tab(1, used = 50, pin = true), tab(2, used = 10), tab(3, used = 40), tab(4, used = 20))
+        assertEquals(listOf(3L, 4L, 2L, 1L), thumbOrder(tabs).map { it.id })
     }
 }

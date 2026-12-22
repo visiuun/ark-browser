@@ -222,10 +222,11 @@ fun SettingsScreen(activity: BrowserActivity, onBack: () -> Unit, onOpen: (Scree
             item { ClickRow("Language".t, dev.vis.ark.Lang.NAMES[Prefs.language] ?: "System".t, 2, 3) { langDialog = true } }
 
             item { SectionLabel("Menu & gestures".t) }
-            item { ClickRow("Customise menu".t, "Move or remove anything in the menu".t, 0, 4) { menuDialog = true } }
-            item { ClickRow("Gestures".t, "What swiping the bottom bar and holding its buttons does".t, 1, 4) { gestureDialog = true } }
-            item { ChoiceGroup("Swipe a tab sideways in the tab switcher".t, listOf("Close it".t, "Tabs / Private".t), Prefs.tabSwipe, index = 2, count = 4) { Prefs.tabSwipe = it } }
-            item { ToggleRow("Tab switcher controls at the bottom".t, Prefs.switcherBottom, 3, 4, "Tabs, Private, spaces and search within reach of your thumb".t) { Prefs.switcherBottom = it } }
+            item { ClickRow("Customise menu".t, "Move or remove anything in the menu".t, 0, 5) { menuDialog = true } }
+            item { ClickRow("Gestures".t, "What swiping the bottom bar and holding its buttons does".t, 1, 5) { gestureDialog = true } }
+            item { ChoiceGroup("Swipe a tab sideways in the tab switcher".t, listOf("Close it".t, "Tabs / Private".t), Prefs.tabSwipe, index = 2, count = 5) { Prefs.tabSwipe = it } }
+            item { ToggleRow("Tab switcher controls at the bottom".t, Prefs.switcherBottom, 3, 5, "Tabs, Private, spaces and search within reach of your thumb".t) { Prefs.switcherBottom = it } }
+            item { ToggleRow("Recent tabs at the bottom".t, Prefs.listBottom, 4, 5, "In the list view: the tab you used last is nearest your thumb, older ones above it".t) { Prefs.listBottom = it } }
 
             item { SectionLabel("Search".t) }
             item { ClickRow("Search engine".t, Search.engine.name, 0, 2) { engineDialog = true } }

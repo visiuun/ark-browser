@@ -165,6 +165,8 @@ object Engine {
         ctrl.list().accept { list ->
             val ext = list?.firstOrNull { it.id == UBO_ID }
             if (ext == null) { installBundledUbo(ctx); return@accept }
+            // Gecko keeps its own copy of an installed add-on. Up to 1.18.2 Ark left the one it installed from behind.
+            kotlin.concurrent.thread { listOf("ublock_origin.xpi", "darkreader.xpi").forEach { java.io.File(appCtx.filesDir, it).takeIf { f -> f.exists() && !darkInstalling }?.delete() } }
             if (!ext.metaData.enabled) ctrl.enable(ext, WebExtensionController.EnableSource.USER).accept({ refreshExtensions() }, { })
             if (!ext.metaData.allowedInPrivateBrowsing) ctrl.setAllowedInPrivateBrowsing(ext, true)
             val now = System.currentTimeMillis()
@@ -187,6 +189,7 @@ object Engine {
             main.post {
                 val ctrl = runtime.webExtensionController
                 val done = { ext: WebExtension? ->
+                    f.delete()
                     adBlockInstalling.value = false
                     if (ext != null) ctrl.setAllowedInPrivateBrowsing(ext, true)
                     Prefs.adBlockChecked = System.currentTimeMillis().toString()
@@ -194,6 +197,7 @@ object Engine {
                 }
                 ctrl.install("file://" + f.absolutePath, WebExtensionController.INSTALLATION_METHOD_FROM_FILE).accept({ done(it) }, { e ->
                     Log.w(TAG, "bundled uBO install failed, trying AMO", e)
+                    f.delete()
                     ctrl.install(UBO_AMO).accept({ done(it) }, { e2 -> adBlockInstalling.value = false; Log.e(TAG, "uBO install failed", e2) })
                 })
             }
@@ -249,7 +253,7 @@ object Engine {
             runCatching { appCtx.assets.open(asset).use { i -> f.outputStream().use { i.copyTo(it) } } }
             main.post {
                 runtime.webExtensionController.install("file://" + f.absolutePath, WebExtensionController.INSTALLATION_METHOD_FROM_FILE)
-                    .accept({ done(it) }, { e -> Log.w(TAG, "bundled $asset install failed", e); done(null) })
+                    .accept({ f.delete(); done(it) }, { e -> f.delete(); Log.w(TAG, "bundled $asset install failed", e); done(null) })
             }
         }
     }

@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -188,17 +189,21 @@ private fun HomePins() {
     val cs = MaterialTheme.colorScheme
     val pins = Prefs.visiblePins()
     var adding by remember { mutableStateOf(false) }
+    var editing by rememberPinEditing()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 4, modifier = Modifier.fillMaxWidth()) {
         pins.forEachIndexed { i, pin ->
             val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: ""
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).combinedClickable(
-                    onClick = { Browser.newTab(pin.url) },
-                    onLongClick = { Prefs.removePin(pin); Browser.host?.snack("Unpinned %s".t(pin.title)) },
+                    onClick = { if (editing) editing = false else Browser.newTab(pin.url) },
+                    onLongClickLabel = "Edit".t, onLongClick = { editing = true },
                 ).padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Favicon(Net.faviconFor(host), host, 52.dp, shape = shapes[i % shapes.size].toShape(), container = if (i % 2 == 0) cs.primaryContainer else cs.tertiaryContainer)
+                Box {
+                    Favicon(Net.faviconFor(host), host, 52.dp, shape = shapes[i % shapes.size].toShape(), container = if (i % 2 == 0) cs.primaryContainer else cs.tertiaryContainer)
+                    UnpinBadge(pin, editing, Modifier.align(Alignment.TopEnd).offset(14.dp, (-10).dp))
+                }
                 Spacer(Modifier.height(8.dp))
                 FitText(pin.title, style = MaterialTheme.typography.labelMedium)
             }
@@ -214,6 +219,39 @@ private fun HomePins() {
         repeat((4 - (pins.size + 1) % 4) % 4) { Spacer(Modifier.weight(1f)) }
     }
     if (adding) AddPinDialog { adding = false }
+}
+
+/** Whether pins are being edited: started by holding one, over with Back or once none are left. */
+@Composable
+internal fun rememberPinEditing(): androidx.compose.runtime.MutableState<Boolean> {
+    val editing = remember { mutableStateOf(false) }
+    val none = Prefs.visiblePins().isEmpty()
+    LaunchedEffect(none) { if (none) editing.value = false }
+    androidx.activity.compose.BackHandler(editing.value) { editing.value = false }
+    return editing
+}
+
+/** The small cross on a pin while pins are being edited. Only tapping it unpins the site. */
+@Composable
+internal fun UnpinBadge(pin: dev.vis.ark.data.Pin, shown: Boolean, modifier: Modifier) {
+    val cs = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    androidx.compose.animation.AnimatedVisibility(
+        shown, modifier, label = "unpin",
+        enter = androidx.compose.animation.scaleIn(motion.fastSpatialSpec()) + androidx.compose.animation.fadeIn(motion.fastEffectsSpec()),
+        exit = androidx.compose.animation.scaleOut(motion.fastSpatialSpec()) + androidx.compose.animation.fadeOut(motion.fastEffectsSpec()),
+    ) {
+        // The cross is small, what takes the tap is not.
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable { Prefs.removePin(pin); Browser.host?.snack("Unpinned %s".t(pin.title)) }
+                .semantics { contentDescription = "Unpin".t + " " + pin.title; role = androidx.compose.ui.semantics.Role.Button },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(cs.inverseSurface), contentAlignment = Alignment.Center) {
+                MIcon(Sym.Close, null, Modifier.size(16.dp), tint = cs.inverseOnSurface)
+            }
+        }
+    }
 }
 
 @Composable

@@ -47,6 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.FocusRequester
@@ -84,6 +87,7 @@ fun SearchSheetContent(
     val cs = MaterialTheme.colorScheme
     var value by remember { mutableStateOf(TextFieldValue(prefill, TextRange(0, prefill.length))) }
     var private by remember { mutableStateOf(startPrivate) }
+    var editing by rememberPinEditing()
     val focus = remember { FocusRequester() }
     var remote by remember { mutableStateOf(listOf<String>()) }
     var local by remember { mutableStateOf(listOf<HistoryEntry>()) }
@@ -138,13 +142,23 @@ fun SearchSheetContent(
     }
 
     // ---- Search pill: field · mic · private toggle
-    Surface(shape = CircleShape, color = if (private) cs.tertiaryContainer else cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().height(76.dp)) {
-        Row(Modifier.padding(start = 28.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Going private spills its colour over the pill from the toggle, and coming back draws it in again.
+    val spill by androidx.compose.animation.core.animateFloatAsState(if (private) 1f else 0f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "private")
+    val spillColor = cs.tertiaryContainer
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Surface(shape = CircleShape, color = cs.surfaceContainerHighest.glassy, modifier = Modifier.fillMaxWidth().height(76.dp)) {
+        Row(Modifier.drawBehind {
+            // The toggle's middle: 12dp of padding and half its 48dp in from the end.
+            val inset = 36.dp.toPx()
+            if (spill > 0f) drawCircle(spillColor, radius = size.width * spill, center = Offset(if (rtl) inset else size.width - inset, size.height / 2))
+        }.padding(start = 28.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                if (value.text.isEmpty()) FitText(
-                    if (private) "Search privately…".t else "Search…".t,
-                    style = MaterialTheme.typography.headlineSmall.copy(color = cs.onSurfaceVariant),
-                )
+                if (value.text.isEmpty()) androidx.compose.animation.Crossfade(private, animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(), label = "hint") { p ->
+                    FitText(
+                        if (p) "Search privately…".t else "Search…".t,
+                        style = MaterialTheme.typography.headlineSmall.copy(color = cs.onSurfaceVariant),
+                    )
+                }
                 BasicTextField(
                     value = value,
                     onValueChange = { nv ->
@@ -171,7 +185,9 @@ fun SearchSheetContent(
             if (value.text.isNotEmpty()) IconButton(onClick = { completing = false; value = TextFieldValue("") }) { MIcon(Sym.Close, "Clear".t) }
             IconButton(onClick = { activity.voice { go(it) } }) { MIcon(Sym.Mic, "Voice search".t, Modifier.size(28.dp), tint = cs.onSurfaceVariant) }
             androidx.compose.material3.IconToggleButton(checked = private, onCheckedChange = { private = it }) {
-                MIcon(Sym.VisibilityOff, "Private".t, Modifier.size(26.dp), tint = if (private) cs.onTertiaryContainer else cs.onSurfaceVariant)
+                val tint by androidx.compose.animation.animateColorAsState(if (private) cs.onTertiaryContainer else cs.onSurfaceVariant, MaterialTheme.motionScheme.slowEffectsSpec(), label = "mask")
+                val grow by androidx.compose.animation.core.animateFloatAsState(if (private) 1.15f else 1f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "grow")
+                MIcon(Sym.VisibilityOff, "Private".t, Modifier.size(26.dp).graphicsLayer { scaleX = grow; scaleY = grow }, tint = tint)
             }
         }
     }
@@ -189,13 +205,13 @@ fun SearchSheetContent(
         if (Prefs.visiblePins().isEmpty()) {
             Text("Pin sites from the menu to see them here.".t, color = cs.onSurfaceVariant, modifier = Modifier.padding(6.dp))
         } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 8.dp)) {
-            items(Prefs.visiblePins(), key = { it.url }) { pin ->
+            items(Prefs.visiblePins(), key = { it.url }) { pin -> Box {
                 val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: pin.url
                 Surface(
                     shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHighest.glassy,
                     modifier = Modifier.size(width = 136.dp, height = 84.dp).combinedClickable(
-                        onClick = { go(pin.url) },
-                        onLongClick = { Prefs.removePin(pin); Browser.host?.snack("Unpinned %s".t(pin.title)) },
+                        onClick = { if (editing) editing = false else go(pin.url) },
+                        onLongClickLabel = "Edit".t, onLongClick = { editing = true },
                     ),
                 ) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -203,7 +219,8 @@ fun SearchSheetContent(
                         FitText(pin.title, style = MaterialTheme.typography.labelLarge)
                     }
                 }
-            }
+                UnpinBadge(pin, editing, Modifier.align(Alignment.TopEnd))
+            } }
         }
         Spacer(Modifier.height(18.dp))
     } else {
