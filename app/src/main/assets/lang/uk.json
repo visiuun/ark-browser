@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Проксі-сервер відмовив у з'єднанні.",
 "Page couldn't load": "Не вдалося завантажити сторінку",
 "Something went wrong while loading this page.": "Під час завантаження цієї сторінки щось пішло не так.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Якщо ви довіряєте цьому сайту, його все одно можна відкрити. Інші люди в мережі можуть побачити або змінити те, що ви надсилаєте й отримуєте.",
+"Visit anyway": "Усе одно відкрити",
 "Edit address": "Змінити адресу",
 "Try again": "Спробувати ще раз",
 "error %s": "помилка %s",

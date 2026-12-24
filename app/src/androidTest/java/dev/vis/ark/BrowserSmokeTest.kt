@@ -94,4 +94,18 @@ class BrowserSmokeTest {
             assertTrue(onMain { made.none { t -> t in Browser.tabs } })
         }
     }
+
+    /** Needs a connection: badssl.com serves certificates that are wrong on purpose. */
+    @Test fun badCertificateCanBeVisitedAnyway() {
+        ActivityScenario.launch(BrowserActivity::class.java).use {
+            val url = "https://self-signed.badssl.com/"
+            val tab = onMain { Browser.newTab(url, select = true) }
+            waitFor("the certificate error") { tab.failedUri == url && !tab.loading }
+            onMain { tab.session!!.loadUri("javascript:void(document.getElementById('visit').click())") }
+            waitFor("the site itself") { tab.failedUri == null && !tab.loading && tab.title.contains("badssl.com") }
+            assertEquals(url, onMain { tab.url })
+            assertTrue("not shown as secure", !onMain { tab.isSecure })
+            onMain { Browser.close(tab, undoable = false) }
+        }
+    }
 }

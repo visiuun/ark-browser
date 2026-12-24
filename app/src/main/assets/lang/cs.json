@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Proxy server odmítl spojení.",
 "Page couldn't load": "Stránku nelze načíst",
 "Something went wrong while loading this page.": "Při načítání této stránky se něco pokazilo.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Pokud webu důvěřujete, můžete ho přesto navštívit. Ostatní v síti by mohli vidět nebo měnit to, co odesíláte a přijímáte.",
+"Visit anyway": "Přesto navštívit",
 "Edit address": "Upravit adresu",
 "Try again": "Zkusit znovu",
 "error %s": "chyba %s",

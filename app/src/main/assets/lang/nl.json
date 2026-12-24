@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "De proxyserver heeft de verbinding geweigerd.",
 "Page couldn't load": "Pagina kon niet worden geladen",
 "Something went wrong while loading this page.": "Er ging iets mis bij het laden van deze pagina.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Als je deze site vertrouwt, kun je hem toch bezoeken. Anderen op het netwerk kunnen mogelijk zien of wijzigen wat je verstuurt en ontvangt.",
+"Visit anyway": "Toch bezoeken",
 "Edit address": "Adres bewerken",
 "Try again": "Opnieuw proberen",
 "error %s": "fout %s",

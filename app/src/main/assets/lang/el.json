@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Ο διακομιστής μεσολάβησης αρνήθηκε τη σύνδεση.",
 "Page couldn't load": "Η σελίδα δεν μπόρεσε να φορτωθεί",
 "Something went wrong while loading this page.": "Κάτι πήγε στραβά κατά τη φόρτωση αυτής της σελίδας.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Αν εμπιστεύεστε αυτόν τον ιστότοπο, μπορείτε να τον επισκεφθείτε ούτως ή άλλως. Άλλοι στο δίκτυο θα μπορούσαν να δουν ή να αλλάξουν όσα στέλνετε και λαμβάνετε.",
+"Visit anyway": "Επίσκεψη ούτως ή άλλως",
 "Edit address": "Επεξεργασία διεύθυνσης",
 "Try again": "Δοκιμή ξανά",
 "error %s": "σφάλμα %s",

@@ -458,7 +458,7 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         // Connection
-        val secure = sec?.isSecure == true
+        val secure = tab.isSecure
         InfoBlock(
             if (secure) Sym.Lock else Sym.LockOpen,
             if (secure) "Connection is secure".t else "Connection is not secure".t,

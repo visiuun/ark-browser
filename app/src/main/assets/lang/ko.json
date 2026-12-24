@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "프록시 서버가 연결을 거부했어요.",
 "Page couldn't load": "페이지를 불러오지 못했어요",
 "Something went wrong while loading this page.": "이 페이지를 불러오는 중 문제가 발생했어요.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "이 사이트를 신뢰한다면 그래도 방문할 수 있어요. 네트워크의 다른 사람이 주고받는 내용을 보거나 바꿀 수 있어요.",
+"Visit anyway": "그래도 방문",
 "Edit address": "주소 편집",
 "Try again": "다시 시도",
 "error %s": "오류 %s",

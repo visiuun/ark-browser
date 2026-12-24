@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Proxyservern nekade anslutningen.",
 "Page couldn't load": "Sidan gick inte att läsa in",
 "Something went wrong while loading this page.": "Något gick fel när sidan lästes in.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Om du litar på webbplatsen kan du besöka den ändå. Andra på nätverket kan se eller ändra det du skickar och tar emot.",
+"Visit anyway": "Besök ändå",
 "Edit address": "Redigera adress",
 "Try again": "Försök igen",
 "error %s": "fel %s",

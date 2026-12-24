@@ -68,6 +68,8 @@ fun BottomBar(
     onSwipe: (Int) -> Unit,
     onGesture: (String) -> Unit,
     hidden: () -> Float = { 0f },
+    /** 0..1: the page has moved up out from behind the bar, so the gradient has to leave its last lines alone. */
+    lifted: () -> Float = { 0f },
     onBarHeight: (Int) -> Unit = {},
 ) {
     val cs = MaterialTheme.colorScheme
@@ -83,7 +85,7 @@ fun BottomBar(
     Column(
         Modifier
             .fillMaxWidth()
-            .glass(bg, androidx.compose.ui.graphics.RectangleShape, fade = if (dev.vis.ark.data.Prefs.glassFade) ({ 64.dp * (1f - hidden().coerceIn(0f, 1f)) }) else null)
+            .glass(bg, androidx.compose.ui.graphics.RectangleShape, fade = if (dev.vis.ark.data.Prefs.glassFade) ({ 64.dp * (1f - maxOf(hidden(), lifted()).coerceIn(0f, 1f)) }) else null)
             .pointerInput(Unit) {
                 var dx = 0f; var dy = 0f
                 detectDragGestures(

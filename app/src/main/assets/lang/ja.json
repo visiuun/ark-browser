@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "プロキシサーバーが接続を拒否しました。",
 "Page couldn't load": "ページを読み込めません",
 "Something went wrong while loading this page.": "このページの読み込み中に問題が発生しました。",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "このサイトを信頼できる場合は、このままアクセスできます。ネットワーク上の第三者が送受信内容を見たり変更したりする可能性があります。",
+"Visit anyway": "このままアクセス",
 "Edit address": "アドレスを編集",
 "Try again": "再試行",
 "error %s": "エラー %s",

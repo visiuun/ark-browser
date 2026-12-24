@@ -25,6 +25,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -126,7 +127,8 @@ fun Modifier.glass(color: Color, shape: Shape, fade: (() -> Dp)? = null, frame: 
             }
             if (fadePx <= 0f) {
                 layer.frost(blur, 0f, 0f)
-                drawLayer(layer)
+                // A blur spills over its own edges: without this it covers the page's last line, right above the bar.
+                clipRect { drawLayer(layer) }
                 drawRect(tint)
                 return@drawBehind
             }

@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Der Proxy-Server hat die Verbindung abgelehnt.",
 "Page couldn't load": "Seite konnte nicht geladen werden",
 "Something went wrong while loading this page.": "Beim Laden dieser Seite ist etwas schiefgelaufen.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Wenn du dieser Website vertraust, kannst du sie trotzdem besuchen. Andere im Netzwerk könnten sehen oder ändern, was du sendest und empfängst.",
+"Visit anyway": "Trotzdem besuchen",
 "Edit address": "Adresse bearbeiten",
 "Try again": "Erneut versuchen",
 "error %s": "Fehler %s",

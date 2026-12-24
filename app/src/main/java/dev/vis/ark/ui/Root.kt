@@ -17,6 +17,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -309,14 +311,22 @@ fun ArkRoot(activity: BrowserActivity) {
     val under = (Prefs.autoHideBar || glass) && barShown
     val barPx = remember { mutableIntStateOf(0) }
     val hide = animateFloatAsState(
-        if (collapsible && tab != null && Browser.barHidden && sheet == null && !finding && !switcher && screen == Screen.None) 1f else 0f,
+        if (collapsible && tab != null && (Browser.barHidden || tab.atEnd) && sheet == null && !finding && !switcher && screen == Screen.None) 1f else 0f,
         MaterialTheme.motionScheme.defaultEffectsSpec(), label = "barHide",
     )
-    LaunchedEffect(gecko, under, barPx.intValue) {
+    // A bar that stays put would keep the page's last lines behind it: at its end, the page moves up by the bar's height.
+    val lift = animateFloatAsState(
+        if (under && !collapsible && tab?.atEnd == true) 1f else 0f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(), label = "pageLift",
+    )
+    // A panel's page is cut off by Gecko where the bar begins, however far the bar has moved: only without a bar at
+    // all is the rest of it drawn. Its height stays what it was (100vh always was the whole screen).
+    val whole = tab?.panelEnd == true
+    LaunchedEffect(gecko, under, whole, barPx.intValue) {
         val gv = gecko ?: return@LaunchedEffect
-        gv.setDynamicToolbarMaxHeight(if (under) barPx.intValue else 0)
-        if (!under) { gv.setVerticalClipping(0); return@LaunchedEffect }
-        snapshotFlow { (barPx.intValue * hide.value.coerceIn(0f, 1f)).roundToInt() }.collect { gv.setVerticalClipping(-it) }
+        gv.setDynamicToolbarMaxHeight(if (under && !whole) barPx.intValue else 0)
+        if (!under || whole) { gv.setVerticalClipping(0); return@LaunchedEffect }
+        snapshotFlow { (barPx.intValue * maxOf(hide.value, lift.value).coerceIn(0f, 1f)).roundToInt() }.collect { gv.setVerticalClipping(-it) }
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides glassState) {
@@ -366,11 +376,14 @@ fun ArkRoot(activity: BrowserActivity) {
                     },
                     // While the bar can hide, GeckoView keeps one constant size reaching under the bar (no reflow
                     // per animation frame); the part the bar covers is reported through vertical clipping.
-                    modifier = Modifier.fillMaxSize().layout { m, c ->
+                    // A lifted page stays below the status bar; downwards it may go on, under the bottom bar.
+                    modifier = Modifier.fillMaxSize().drawWithContent {
+                        clipRect(bottom = size.height + barPx.intValue) { this@drawWithContent.drawContent() }
+                    }.layout { m, c ->
                         val extra = if (under) (barPx.intValue * (1f - hide.value.coerceIn(0f, 1f))).roundToInt() else 0
                         val h = c.maxHeight + extra
                         val p = m.measure(c.copy(minHeight = h, maxHeight = h))
-                        layout(c.maxWidth, c.maxHeight) { p.place(0, 0) }
+                        layout(c.maxWidth, c.maxHeight) { p.place(0, -(barPx.intValue * lift.value).roundToInt()) }
                     }.glassSource(),
                 )
                 // Pull-to-refresh indicator: follows the finger, spins while the page reloads.
@@ -419,6 +432,7 @@ fun ArkRoot(activity: BrowserActivity) {
             if (barShown) {
                 BottomBar(
                     hidden = { hide.value },
+                    lifted = { lift.value },
                     onBarHeight = { barPx.intValue = it },
                     tab = tab,
                     tabCount = Browser.visibleTabs(tab?.private == true).size,

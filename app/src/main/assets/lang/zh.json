@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "代理服务器拒绝了连接。",
 "Page couldn't load": "无法加载页面",
 "Something went wrong while loading this page.": "加载此页面时出错。",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "如果你信任该网站，仍可继续访问。网络上的其他人可能会看到或更改你发送和接收的内容。",
+"Visit anyway": "仍要访问",
 "Edit address": "编辑地址",
 "Try again": "重试",
 "error %s": "错误 %s",

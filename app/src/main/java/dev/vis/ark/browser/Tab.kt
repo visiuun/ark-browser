@@ -65,6 +65,13 @@ class Tab(
     var reader by mutableStateOf(false)
     /** The "tap what to hide" picker is up on the page. */
     var picking by mutableStateOf(false)
+    /** The page, or the panel that scrolls in it, is at its end: nothing of it may stay under the bottom bar. */
+    var atEnd by mutableStateOf(false)
+        private set
+    /** What is at its end is a panel, in a page that doesn't scroll itself. */
+    var panelEnd by mutableStateOf(false)
+        private set
+    fun end(at: Boolean, panel: Boolean = false) { atEnd = at; panelEnd = at && panel }
     var lastUsed = System.currentTimeMillis()
     /** The page's web app manifest (Menu › Install app), as Gecko processed it. */
     var manifest by mutableStateOf<JSONObject?>(null)
@@ -106,7 +113,8 @@ class Tab(
     val host: String get() = runCatching { Uri.parse(url).host }.getOrNull()?.removePrefix("www.") ?: ""
     val displayTitle: String get() = title.ifBlank { host.ifBlank { url.takeIf { it.isNotBlank() && it != "about:blank" } ?: "New tab".t } }
     val favicon: String? get() = iconUrl ?: host.takeIf { it.isNotBlank() }?.let { Net.faviconFor(it) }
-    val isSecure get() = security?.isSecure == true
+    /** A site opened with "Visit anyway" is encrypted, but nobody vouches for who is at the other end. */
+    val isSecure get() = security?.let { it.isSecure && !it.isException } == true
 
     fun send(msg: JSONObject) { runCatching { port?.postMessage(msg) }.onFailure { android.util.Log.w("Ark", "Message ${msg.optString("type")} not sent", it) } }
 
@@ -133,6 +141,7 @@ class Tab(
                 if (o.optBoolean("failed")) Browser.host?.snack("There's no article on this page to read".t)
             }
             "readerSize" -> Prefs.readerSize = o.optInt("size", 100).coerceIn(70, 180)
+            "end" -> end(o.optBoolean("at"), o.optBoolean("panel"))
             "picker" -> picking = o.optBoolean("on")
             "hidden" -> Browser.elementHidden(this, o.optString("selector"))
             "focused" -> o.optString("selector").takeIf(dev.vis.ark.data.Look::safe)?.let { s -> Restyler.set(this, (Restyler.of(this) ?: dev.vis.ark.data.Look()).copy(focus = listOf(s))) }

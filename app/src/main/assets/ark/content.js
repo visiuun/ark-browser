@@ -458,6 +458,74 @@
     port.postMessage({ type: "warm", url: h });
   }, { capture: true, passive: true });
 
+  // ---------------------------------------------------------------- the end of the page, clear of the bottom bar
+
+  // With frosted glass or a hiding bar the page runs underneath Ark's bar, and its last lines would stay there: the
+  // page has scrolled as far as it goes. Ark lifts the page (or puts the bar away) while it is at its end. Many
+  // web apps never scroll the page itself, only a panel in it, so a panel counts too if it, or what it is in,
+  // reaches under the bar.
+  const page = () => document.scrollingElement || document.documentElement;
+  let ended = null; // what is at its end
+  let endTop = 0;
+  // How much of the screen the bar covers: Gecko counts it in the page's scrollTopMax, but never scrolls that far.
+  let bar = 0, barFor = -1;
+  const covered = () => {
+    if (barFor === innerWidth) return bar;
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute!important;visibility:hidden!important;width:0!important;height:calc(100lvh - 100svh)!important";
+    document.documentElement.append(probe);
+    bar = probe.offsetHeight;
+    probe.remove();
+    barFor = innerWidth;
+    return bar;
+  };
+  const atEnd = (el) => {
+    const left = el.scrollTopMax - el.scrollTop;
+    return left <= 1.5 || (el === page() && left < 300 && left <= covered() + 1.5);
+  };
+  // clientHeight of the root is the part above the bar.
+  const underBar = (el) => {
+    const edge = document.documentElement.clientHeight + 1;
+    for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (e.getBoundingClientRect().bottom > edge) return true;
+    }
+    return false;
+  };
+  const setEnd = (el) => {
+    if (!el && !ended) return;
+    ended = el;
+    if (el) endTop = el.scrollTop;
+    port.postMessage({ type: "end", at: !!el, panel: !!el && el !== page() });
+  };
+  const left = () => !ended.isConnected || ended.scrollTop < endTop - 4;
+  const scroller = (e) => e.target === document ? page() : e.target;
+  document.addEventListener("scrollend", (e) => {
+    const el = scroller(e);
+    if (!el || !el.scrollTopMax || (el === ended && !left())) return;
+    if (atEnd(el) && (el === page() || underBar(el))) setEnd(el);
+    else if (el === ended) setEnd(null);
+  }, { capture: true, passive: true });
+  document.addEventListener("scroll", (e) => {
+    if (ended && scroller(e) === ended && left()) setEnd(null);
+  }, { capture: true, passive: true });
+  // A tap can swap what is on the page without anything scrolling.
+  document.addEventListener("click", () => {
+    if (ended) setTimeout(() => { if (ended && (left() || !ended.getClientRects().length)) setEnd(null); }, 300);
+  }, { capture: true, passive: true });
+  // A page exactly as tall as the screen can't scroll, yet its foot is under the bar: a swipe is all there is to go by.
+  let from = null;
+  window.addEventListener("touchstart", (e) => {
+    from = e.touches.length === 1 && !e.defaultPrevented ? e.touches[0].clientY : null;
+  }, { passive: true });
+  window.addEventListener("touchend", (e) => {
+    if (from === null || e.defaultPrevented || !e.changedTouches.length) return;
+    const by = e.changedTouches[0].clientY - from, el = page();
+    from = null;
+    if (Math.abs(by) < 40 || el.scrollTop > 0) return;
+    if (by > 0) { if (ended === el) setEnd(null); }
+    else if (!ended && el.scrollTopMax > 0 && atEnd(el)) setEnd(el);
+  }, { passive: true });
+
   // ---------------------------------------------------------------- start
 
   meta(false);

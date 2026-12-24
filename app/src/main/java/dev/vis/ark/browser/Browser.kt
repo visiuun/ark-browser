@@ -817,6 +817,7 @@ object Browser {
                 t.located = true
                 // Our own retry/error pages stand in for the address that failed; keep that address as the tab's URL.
                 if (url == t.errorPage) return
+                if (url != t.url) t.end(false)
                 val hostChanged = hostOf(url) != hostOf(t.url)
                 t.url = url
                 if (t.private) dev.vis.ark.net.Net.keepOffDisk(hostOf(url)) else Prefs.touch(Fire.siteOf(url))
@@ -897,7 +898,7 @@ object Browser {
                 dev.vis.ark.Perf.mark("pageStart $url")
                 markFront(t)
                 t.loading = true; t.progress = 8; t.blockedCount = 0; t.blockedHosts.clear(); t.offerTranslate = false
-                t.translation = null; t.reader = false; t.picking = false
+                t.translation = null; t.reader = false; t.picking = false; t.end(false)
                 Listen.tabChanged(t)
                 if (t.id == currentId) { showBar(); scrollTab = -1L }
             }
@@ -1262,13 +1263,22 @@ object Browser {
             else -> "Page couldn't load".t to "Something went wrong while loading this page.".t
             }
         }
+        // Only for a certificate Gecko lets people accept. Sites that demand a valid one (HSTS) fail with a code of
+        // their own, and no exception would open them. addCertException exists only on the page of a failed
+        // certificate, and covers this certificate on this host until Ark is closed.
+        val visitAnyway = error.code == WebRequestError.ERROR_SECURITY_BAD_CERT
         val esc = { s: String -> s.replace("&", "&amp;").replace("<", "&lt;").replace("\"", "&quot;") }
+        val warning = "If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.".t
+        val label = "Visit anyway".t
+        val risk = if (visitAnyway) "<p>${esc(warning)}</p>" else ""
+        val visit = if (visitAnyway) """<a id="visit" href="#" role="button" class="risk">${esc(label)}</a>
+<script>document.getElementById("visit").onclick=function(e){e.preventDefault();var go=function(){location.href="$RETRY_URI"};document.addCertException(true).then(go,go)}</script>""" else ""
         val html = """
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
 <style>
 :root{--bg:#fff8f8;--fg:#22191c;--mut:#6f5a60;--acc:#8e3f63;--chip:#ffd8e6}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--fg:#f0dee3;--mut:#d3c1c6;--acc:#ffb0cf;--chip:#3a2530}}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
 main{padding:32px;max-width:520px}
 .blob{width:96px;height:96px;background:var(--chip);border-radius:42% 58% 63% 37%/40% 45% 55% 60%;display:flex;align-items:center;justify-content:center;font-size:44px;margin-bottom:28px}
 h1{font-size:34px;line-height:1.1;margin:0 0 14px;font-weight:800;letter-spacing:-.5px}
@@ -1276,8 +1286,9 @@ p{color:var(--mut);font-size:17px;line-height:1.5}
 code{display:block;word-break:break-all;color:var(--mut);font-size:13px;margin:18px 0 28px;opacity:.8}
 a{display:inline-block;background:var(--acc);color:var(--bg);padding:16px 28px;border-radius:999px;text-decoration:none;font-weight:700;font-size:16px;margin:0 8px 10px 0}
 a.alt{background:var(--chip);color:var(--fg)}
-</style></head><body><main><div class="blob">⚠︎</div><h1>${esc(title)}</h1><p>${esc(desc)}</p>
-<code>${esc(uri)} · ${esc("error %s".t(error.code))}</code><a href="$EDIT_URI" class="alt">${esc("Edit address".t)}</a><a href="$RETRY_URI">${esc("Try again".t)}</a></main></body></html>"""
+a.risk{display:table;background:none;color:var(--mut);padding:12px 4px;margin:6px 0 0;text-decoration:underline;text-underline-offset:4px}
+</style></head><body><main><div class="blob">⚠︎</div><h1>${esc(title)}</h1><p>${esc(desc)}</p>$risk
+<code>${esc(uri)} · ${esc("error %s".t(error.code))}</code><a href="$EDIT_URI" class="alt">${esc("Edit address".t)}</a><a href="$RETRY_URI">${esc("Try again".t)}</a>$visit</main></body></html>"""
         return "data:text/html;charset=utf-8;base64," + Base64.encodeToString(html.toByteArray(), Base64.NO_WRAP)
     }
 }

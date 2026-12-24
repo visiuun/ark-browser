@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Прокси-сервер отклонил подключение.",
 "Page couldn't load": "Не удалось загрузить страницу",
 "Something went wrong while loading this page.": "Произошла ошибка при загрузке этой страницы.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Если вы доверяете этому сайту, его всё равно можно открыть. Другие люди в сети могут увидеть или изменить то, что вы отправляете и получаете.",
+"Visit anyway": "Всё равно открыть",
 "Edit address": "Изменить адрес",
 "Try again": "Повторить",
 "error %s": "ошибка %s",

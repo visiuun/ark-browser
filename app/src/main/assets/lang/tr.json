@@ -101,6 +101,8 @@
 "The proxy server refused the connection.": "Proxy sunucusu bağlantıyı reddetti.",
 "Page couldn't load": "Sayfa yüklenemedi",
 "Something went wrong while loading this page.": "Bu sayfa yüklenirken bir sorun oluştu.",
+"If you trust this site, you can visit it anyway. Others on the network could see or change what you send and receive.": "Bu siteye güveniyorsan yine de ziyaret edebilirsin. Ağdaki başkaları gönderip aldıklarını görebilir veya değiştirebilir.",
+"Visit anyway": "Yine de ziyaret et",
 "Edit address": "Adresi düzenle",
 "Try again": "Yeniden dene",
 "error %s": "hata %s",
