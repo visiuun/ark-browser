@@ -1104,5 +1104,12 @@
 "Gradient glass": "渐变玻璃",
 "The bar's glass thins out upwards until the page shows through clearly": "栏的玻璃向上逐渐变淡，直到页面清晰可见",
 "Glass strength": "玻璃强度",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "调低：模糊更少，页面透出更多。调高：模糊更强，颜色更浓。"
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "调低：模糊更少，页面透出更多。调高：模糊更强，颜色更浓。",
+"Download with": "下载方式",
+"Sent to %s": "已发送到 %s",
+"Use Ark": "使用 Ark",
+"No download manager found. Once you install one, it shows up here.": "未找到下载管理器。安装后会显示在这里。",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "该应用只会收到文件地址，不会收到你的登录信息。私密标签页中的文件仍由 Ark 下载。",
+"Move earlier": "前移",
+"Move later": "后移"
 }

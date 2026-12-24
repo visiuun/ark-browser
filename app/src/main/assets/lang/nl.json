@@ -1104,5 +1104,12 @@
 "Gradient glass": "Verloopglas",
 "The bar's glass thins out upwards until the page shows through clearly": "Het glas van de balk wordt naar boven toe dunner, tot de pagina er scherp doorheen te zien is",
 "Glass strength": "Glassterkte",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Lager: minder vervaging en de pagina schijnt meer door. Hoger: meer vervaging en meer kleur."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Lager: minder vervaging en de pagina schijnt meer door. Hoger: meer vervaging en meer kleur.",
+"Download with": "Downloaden met",
+"Sent to %s": "Naar %s gestuurd",
+"Use Ark": "Ark gebruiken",
+"No download manager found. Once you install one, it shows up here.": "Geen downloadmanager gevonden. Zodra je er een installeert, verschijnt die hier.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "De app krijgt het adres van het bestand, niet je aanmeldingen. Bestanden uit privétabbladen downloadt Ark nog steeds zelf.",
+"Move earlier": "Naar voren verplaatsen",
+"Move later": "Naar achteren verplaatsen"
 }

@@ -1,5 +1,6 @@
 package dev.vis.ark
 
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -11,6 +12,8 @@ import dev.vis.ark.browser.PickedFiles
 import dev.vis.ark.browser.Tab
 import dev.vis.ark.ui.InterfaceDensity
 import dev.vis.ark.ui.spinDelta
+import dev.vis.ark.ui.stackSpin
+import dev.vis.ark.ui.uprightAhead
 import dev.vis.ark.ui.thumbOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -75,6 +78,54 @@ class IssueRegressionTest {
         assertEquals(0f, spinDelta(right, -right, 10f), 0f)
         assertEquals(0f, spinDelta(Offset.Zero, right, 10f), 0f)
         assertTrue(spinDelta(Offset(-80f, 1f), Offset(-80f, -1f), 10f) in 1f..2f)
+    }
+
+    @Test fun aFlickFarFromTheSpinnerTurnsItAsFastAsOneAtItsRim() {
+        val near = spinDelta(Offset(90f, -5f), Offset(90f, 5f), 10f, 90f)
+        assertEquals(near, spinDelta(Offset(600f, -5f), Offset(600f, 5f), 10f, 90f), 0.2f)
+    }
+
+    @Test fun flicksTheSameWayAddUpAndOneBackBrakes() {
+        assertTrue(stackSpin(1000f, 0.1f, 1000f) > 1800f)
+        assertTrue(stackSpin(1000f, 0.1f, -500f) in 300f..500f)
+        assertTrue(stackSpin(1000f, 0.1f, -2000f) < 0f)
+        assertTrue(stackSpin(5000f, 0f, 3600f) <= 5400f)
+    }
+
+    /** Followed frame by frame: a slowing logo never turns back, and stops upright. */
+    @Test fun slowingSpinnerRollsOnToUpright() {
+        for (sign in listOf(1f, -1f)) for (from in 0 until 360 step 7) {
+            val v = 150f * sign
+            val (to, spec) = uprightAhead(from.toFloat(), v)
+            assertEquals(0f, to % 360f, 0f)
+            val anim = androidx.compose.animation.core.TargetBasedAnimation(
+                spec, Float.VectorConverter, from.toFloat(), to, v,
+            )
+            var last = from.toFloat()
+            for (ms in 0L..anim.durationNanos / 1_000_000 step 16) {
+                val a = anim.getValueFromNanos(ms * 1_000_000)
+                assertTrue("from $from at $ms ms: $last to $a", (a - last) * sign >= -0.5f)
+                last = a
+            }
+        }
+    }
+
+    @Test fun pinsCanBePutInAnotherOrder() {
+        val prefs = dev.vis.ark.data.Prefs
+        prefs.init(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val before = prefs.visiblePins()
+            val mine = listOf("a", "b", "c", "d").map { "https://$it.order.test/" }
+            mine.forEach { prefs.addPin(it, it) }
+            fun order() = prefs.visiblePins().map { it.url }.filter { it in mine }
+            fun pin(i: Int) = prefs.visiblePins().first { it.url == mine[i] }
+            prefs.movePin(pin(0), pin(2))
+            assertEquals(listOf(1, 2, 0, 3).map { mine[it] }, order())
+            prefs.movePin(pin(3), pin(1))
+            assertEquals(listOf(3, 1, 2, 0).map { mine[it] }, order())
+            mine.indices.forEach { prefs.removePin(pin(it)) }
+            assertEquals(before, prefs.visiblePins())
+        }
     }
 
     /** Laid out from the bottom up, so the first is the one nearest the thumb. */

@@ -1104,5 +1104,12 @@
 "Gradient glass": "グラデーションガラス",
 "The bar's glass thins out upwards until the page shows through clearly": "バーのガラスが上に向かって薄くなり、ページがはっきり見えるようになります",
 "Glass strength": "ガラスの強さ",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "低くすると、ぼかしが弱まりページがより透けて見えます。高くすると、ぼかしと色が強まります。"
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "低くすると、ぼかしが弱まりページがより透けて見えます。高くすると、ぼかしと色が強まります。",
+"Download with": "ダウンロードに使うアプリ",
+"Sent to %s": "%s に送信しました",
+"Use Ark": "Ark を使う",
+"No download manager found. Once you install one, it shows up here.": "ダウンロードマネージャーが見つかりません。インストールするとここに表示されます。",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "アプリに渡されるのはファイルのアドレスだけで、ログイン情報は渡されません。プライベートタブのファイルは引き続き Ark がダウンロードします。",
+"Move earlier": "前へ移動",
+"Move later": "後ろへ移動"
 }

@@ -1104,5 +1104,12 @@
 "Gradient glass": "Скло з градієнтом",
 "The bar's glass thins out upwards until the page shows through clearly": "Скло панелі рідшає догори, доки сторінку не стане видно чітко",
 "Glass strength": "Сила скла",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Нижче: менше розмиття, сторінку видно краще. Вище: більше розмиття і більше кольору."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Нижче: менше розмиття, сторінку видно краще. Вище: більше розмиття і більше кольору.",
+"Download with": "Завантажувати через",
+"Sent to %s": "Надіслано до %s",
+"Use Ark": "Використати Ark",
+"No download manager found. Once you install one, it shows up here.": "Менеджер завантажень не знайдено. Щойно ви його встановите, він з'явиться тут.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Застосунок отримує адресу файлу, а не ваші входи на сайти. Файли з приватних вкладок Ark і далі завантажує сам.",
+"Move earlier": "Перемістити раніше",
+"Move later": "Перемістити далі"
 }

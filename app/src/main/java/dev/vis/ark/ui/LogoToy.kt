@@ -174,10 +174,13 @@ fun BoxScope.ThrowableLogo(onTap: () -> Unit) {
                     // Recent (time, angle) samples, for the spin you let go with.
                     val angles = ArrayDeque<Pair<Long, Float>>().apply { add(down.uptimeMillis to body.angle) }
                     var moved = false
+                    // Android took the touch over, for a Back swipe from the edge: that was never a tap.
+                    var taken = false
                     var lastTick = body.angle
                     while (true) {
                         val ev = awaitPointerEvent()
-                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        val ch = ev.changes.firstOrNull { it.id == down.id }
+                        if (ch == null || ch.isConsumed) { taken = true; break }
                         if (!ch.pressed) break
                         if (!moved && (ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                         if (!moved || !onLogo) continue
@@ -199,10 +202,11 @@ fun BoxScope.ThrowableLogo(onTap: () -> Unit) {
                         if (abs(body.angle - lastTick) >= 45f) { haptics.spinTick(0.35f); lastTick = body.angle }
                     }
                     if (!onLogo) {
-                        if (!moved) onTap()
+                        if (!moved && !taken) onTap()
                         return@awaitEachGesture
                     }
                     scope.launch { animate(body.scale, 1f, animationSpec = spring(0.45f, Spring.StiffnessMedium)) { v, _ -> body.scale = v } }
+                    if (taken) { if (body.loose) launchFly() else pinHome(); return@awaitEachGesture }
                     if (!moved) {
                         haptics.release(0.2f)
                         if (!body.loose) { onTap(); pinHome(); return@awaitEachGesture }
@@ -338,94 +342,132 @@ private class ToyHaptics(private val view: View) {
 }
 
 /**
- * "Ark Spin": the logo stays in the middle like a fidget spinner. Drag around it to spin it, let go and it keeps
- * turning on its momentum until friction stops it; it grows (with a bounce) while you hold it, and a quick tap
+ * "Ark Spin": the logo stays in the middle like a fidget spinner. Flick anywhere on the page to spin it: flicks
+ * the same way add up, one the other way brakes it or turns it around. It keeps turning on its momentum until
+ * friction slows it down, then rolls on to upright. It grows (with a bounce) while you hold it, and a quick tap
  * opens search.
  */
 @Composable
 fun BoxScope.SpinLogo(onTap: () -> Unit) {
     val view = LocalView.current
+    val haptics = remember(view) { ToyHaptics(view) }
     var angle by remember { mutableFloatStateOf(0f) }
     var held by remember { mutableStateOf(false) }
+    val speed = remember { floatArrayOf(0f) } // deg/s, right now
     val scope = rememberCoroutineScope()
     val scale by androidx.compose.animation.core.animateFloatAsState(
         if (held) 1.35f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), label = "spinSize",
     )
-    fun spinToRest(speed: Float) = scope.launch {
-        var v = speed
+    fun spinToRest() = scope.launch {
+        var v = speed[0]
         var last = withFrameNanos { it }
-        while (abs(v) > 55f) {
+        while (abs(v) > SPIN_SLOW) {
             val now = withFrameNanos { it }
             val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
             last = now
-            val decay = exp(-0.7f * dt)
+            val decay = exp(-SPIN_FRICTION * dt)
             val before = angle
-            angle += v * (1f - decay) / 0.7f
+            angle += v * (1f - decay) / SPIN_FRICTION
             v *= decay
-            if (dev.vis.ark.data.Prefs.haptics && abs(v) > 240f && floor(angle / 90f) != floor(before / 90f)) {
-                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            }
+            speed[0] = v
+            if (abs(v) > 240f && floor(angle / 90f) != floor(before / 90f)) haptics.spinTick((abs(v) / SPIN_MAX).coerceIn(0.08f, 0.5f))
         }
-        val upright = kotlin.math.round(angle / 360f) * 360f
-        animate(angle, upright, v, spring(0.85f, Spring.StiffnessLow)) { a, _ -> angle = a }
+        val (upright, spec) = uprightAhead(angle, v)
+        animate(angle, upright, v, spec) { a, vel -> angle = a; speed[0] = vel }
         angle = 0f
+        speed[0] = 0f
     }
 
-    Image(
-        arkLogoPainter(), "Ark",
+    Box(
         Modifier
-            .align(Alignment.Center)
-            .requiredSize(180.dp)
-            // Keep the pointer coordinates fixed while the image turns and grows underneath.
+            .matchParentSize()
             .pointerInput(Unit) {
                 var coast: Job? = null
-                val centre = Offset(size.width / 2f, size.height / 2f)
                 val hub = 14.dp.toPx()
+                val rim = 90.dp.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    coast?.cancel()
-                    held = true
+                    val centre = Offset(size.width / 2f, size.height / 2f)
+                    if ((down.position - centre).getDistance() < rim) { held = true; haptics.grab() }
                     val tracker = VelocityTracker()
-                    tracker.addPosition(down.uptimeMillis, Offset(angle, 0f))
+                    var turned = 0f
                     var dragged = false
+                    var before = 0f
+                    var draggedAt = 0L
                     var lastMotion = down.uptimeMillis
                     try {
                         while (true) {
-                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (c.isConsumed) break
+                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            // Taken over by Android (a Back swipe from the edge): not a tap, and not a flick.
+                            if (c == null || c.isConsumed) { if (dragged) coast = spinToRest(); break }
                             if (!c.pressed) {
-                                if (!dragged && c.uptimeMillis - down.uptimeMillis < 350) {
-                                    onTap()
-                                } else {
-                                    val speed = if (c.uptimeMillis - lastMotion > 80) 0f
-                                        else tracker.calculateVelocity().x.coerceIn(-3600f, 3600f)
-                                    coast = spinToRest(speed)
-                                }
+                                if (dragged) {
+                                    val still = c.uptimeMillis - lastMotion > 80
+                                    val flick = if (still) 0f else tracker.calculateVelocity().x
+                                    speed[0] = if (still) 0f else stackSpin(before, (c.uptimeMillis - draggedAt) / 1000f, flick)
+                                    coast = spinToRest()
+                                } else if (c.uptimeMillis - down.uptimeMillis < 350) onTap()
                                 break
                             }
-                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) dragged = true
+                            if (!dragged && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                // Only now does the finger take hold: touching a spinning logo doesn't stop it.
+                                dragged = true
+                                coast?.cancel()
+                                before = speed[0]
+                                draggedAt = c.uptimeMillis
+                                tracker.addPosition(c.uptimeMillis, Offset.Zero)
+                                c.consume()
+                                continue
+                            }
                             if (!dragged) continue
                             c.consume()
-                            val delta = spinDelta(c.previousPosition - centre, c.position - centre, hub)
+                            val delta = spinDelta(c.previousPosition - centre, c.position - centre, hub, rim)
                             angle += delta
+                            turned += delta
                             if (delta != 0f) lastMotion = c.uptimeMillis
-                            tracker.addPosition(c.uptimeMillis, Offset(angle, 0f))
+                            tracker.addPosition(c.uptimeMillis, Offset(turned, 0f))
                         }
                     } finally {
                         held = false
                     }
                 }
-            }
+            },
+    )
+    Image(
+        arkLogoPainter(), "Ark",
+        Modifier
+            .align(Alignment.Center)
+            .requiredSize(180.dp)
             .graphicsLayer { rotationZ = angle; scaleX = scale; scaleY = scale },
     )
 }
 
+private const val SPIN_FRICTION = 0.7f
+private const val SPIN_MAX = 5400f  // deg/s
+private const val SPIN_SLOW = 150f  // below this the logo rolls on to upright
+
+/** The speed after a flick: what was left of the spin while the finger was on it, plus the flick. */
+internal fun stackSpin(before: Float, seconds: Float, flick: Float): Float =
+    (before * exp(-SPIN_FRICTION * seconds) + flick.coerceIn(-3600f, 3600f)).coerceIn(-SPIN_MAX, SPIN_MAX)
+
+/** Where a slowing logo comes to rest, upright: ahead of it, so it never turns back; the nearest when it hardly moves. */
+internal fun uprightAhead(angle: Float, v: Float): Pair<Float, androidx.compose.animation.core.SpringSpec<Float>> {
+    if (abs(v) < 60f) return kotlin.math.round(angle / 360f) * 360f to spring(0.85f, Spring.StiffnessLow)
+    val dir = if (v > 0f) 1f else -1f
+    var to = (if (v > 0f) kotlin.math.ceil(angle / 360f) else floor(angle / 360f)) * 360f
+    if (abs(to - angle) < abs(v) * 0.35f) to += 360f * dir
+    // Critically damped, and stiff enough for its speed: it can't shoot past the mark and swing back.
+    val w = (abs(v) / abs(to - angle)).coerceAtLeast(1.2f)
+    return to to spring(1f, w * w)
+}
+
 // Signed angle between successive radii. Ignore motion across the hub, where a tiny
 // change in finger position could otherwise turn the logo upside down.
-internal fun spinDelta(from: Offset, to: Offset, hub: Float): Float {
+// Beyond the rim, a finger turns the logo as fast as the same movement would right at the rim.
+internal fun spinDelta(from: Offset, to: Offset, hub: Float, rim: Float = Float.MAX_VALUE): Float {
     if (from.getDistance() < hub || to.getDistance() < hub) return 0f
     val cross = from.x * to.y - from.y * to.x
     val dot = from.x * to.x + from.y * to.y
     if (dot < 0f && abs(cross) < hub * (to - from).getDistance()) return 0f
-    return kotlin.math.atan2(cross, dot) * (180f / PI.toFloat())
+    return kotlin.math.atan2(cross, dot) * (180f / PI.toFloat()) * (from.getDistance() / rim).coerceAtLeast(1f)
 }

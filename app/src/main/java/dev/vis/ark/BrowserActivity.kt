@@ -392,6 +392,7 @@ class BrowserActivity : ComponentActivity(), Host {
         super.onResume()
         // An installed web app's window may have been answering for the browser; this one is in front again.
         Browser.host = this
+        dev.vis.ark.browser.Downloaders.back()
         // Asking the package manager who the default browser is costs a few milliseconds of the first frame;
         // only Settings shows the answer, so it's looked up after the frame is out.
         window.decorView.post { isDefaultBrowser = checkDefaultBrowser() }

@@ -108,6 +108,8 @@ object Prefs {
     var darkenSites by Pref("darkenSites", false)  // Dark Reader on sites without a dark mode, while websites are shown dark
     var roundness by Pref("roundness", 1f)         // corner roundness, 0.4..1.6
 
+    var downloader by Pref("downloader", "")       // package of the app that downloads files; empty is Ark itself
+
     // Search
     var searchEngine by Pref("searchEngine", "duckduckgo")
     var suggestions by Pref("suggestions", true)
@@ -266,7 +268,7 @@ object Prefs {
     fun pinsSnapshot(ctx: Context): List<Pin> { init(ctx); return pins.toList() }
 
     /** Pins showing in the current space: its own plus the ones that show everywhere. */
-    fun visiblePins(): List<Pin> { val sp = Spaces.current; return pins.filter { it.space == 0 || it.space == sp } }
+    fun visiblePins(): List<Pin> { val sp = Spaces.current; return pins.filter { it.space == 0 || it.space == sp }.distinctBy { it.url.trimEnd('/') } }
     fun isPinned(url: String) = visiblePins().any { sameUrl(it.url, url) }
     fun togglePin(url: String, title: String): Boolean {
         val existing = visiblePins().firstOrNull { sameUrl(it.url, url) }
@@ -286,6 +288,13 @@ object Prefs {
     }
 
     fun removePin(pin: Pin) { pins.remove(pin); savePins() }
+
+    /** Puts a pin where another one is; the ones in between make room. [pinsMoved] saves the new order. */
+    fun movePin(pin: Pin, to: Pin) {
+        val i = pins.indexOf(pin); val j = pins.indexOf(to)
+        if (i >= 0 && j >= 0 && i != j) pins.add(j, pins.removeAt(i))
+    }
+    fun pinsMoved() = savePins()
 
     private fun sameUrl(a: String, b: String) = a.trimEnd('/') == b.trimEnd('/')
 

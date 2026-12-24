@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -151,7 +151,7 @@ class PwaActivity : ComponentActivity(), Host {
                     }
                 }
                 Box(Modifier.fillMaxSize().background(theme)) {
-                    Column(Modifier.fillMaxSize().imePadding()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(dev.vis.ark.ui.steadyIme())) {
                         if (!t.fullscreen) {
                             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
                             Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {

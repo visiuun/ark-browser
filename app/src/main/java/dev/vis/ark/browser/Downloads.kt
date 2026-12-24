@@ -126,9 +126,10 @@ object Downloads {
     }
 
     /** Download a URL through Gecko's network stack (keeps cookies), e.g. from a long-press menu. */
-    fun fetch(ctx: Context, url: String, referrer: String?, private: Boolean) {
+    fun fetch(ctx: Context, url: String, referrer: String?, private: Boolean, here: Boolean = false) {
+        if (!here && Downloaders.send(ctx, url, null, referrer, private)) return
         Browser.host?.snack("Downloading…".t)
-        request(url, referrer, private, 0).accept({ r -> if (r != null) save(ctx, r, private, referrer) }, { e -> Browser.host?.snack("Download failed: %s".t(e?.message)) })
+        request(url, referrer, private, 0).accept({ r -> if (r != null) save(ctx, r, private, referrer, here = true) }, { e -> Browser.host?.snack("Download failed: %s".t(e?.message)) })
     }
 
     private fun request(url: String, referrer: String?, private: Boolean, from: Long): org.mozilla.geckoview.GeckoResult<WebResponse> {
@@ -139,7 +140,11 @@ object Downloads {
         return GeckoWebExecutor(Engine.runtime).fetch(req, if (private) GeckoWebExecutor.FETCH_FLAGS_PRIVATE else GeckoWebExecutor.FETCH_FLAGS_NONE)
     }
 
-    fun save(ctx: Context, r: WebResponse, private: Boolean, referrer: String? = null) {
+    fun save(ctx: Context, r: WebResponse, private: Boolean, referrer: String? = null, here: Boolean = false) {
+        if (!here && Downloaders.send(ctx, r.uri, header(r, "content-type")?.substringBefore(';')?.trim(), referrer, private)) {
+            runCatching { r.body?.close() }
+            return
+        }
         load()
         val body = r.body ?: run { Browser.host?.snack("Nothing to download".t); return }
         val mime = header(r, "content-type")?.substringBefore(';')?.trim()?.takeIf { it.isNotBlank() } ?: "application/octet-stream"
@@ -317,7 +322,8 @@ object Downloads {
     }
 
     fun open(ctx: Context, item: Item) {
-        runCatching { ctx.startActivity(Intent.createChooser(openIntent(item), item.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // Android's own question, which offers "Always": the app chosen there opens such files from then on.
+        runCatching { ctx.startActivity(openIntent(item)) }
             .onFailure { Browser.host?.snack("No app can open this file".t) }
     }
 

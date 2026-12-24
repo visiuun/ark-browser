@@ -39,6 +39,20 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
+        <!-- Download managers (Settings, Download with) -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:mimeType="application/octet-stream" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" android:mimeType="application/zip" />
+        </intent>
+        <package android:name="com.dv.adm" />
+        <package android:name="idm.internet.download.manager" />
+        <package android:name="idm.internet.download.manager.plus" />
+        <package android:name="idm.internet.download.manager.adm.lite" />
+        <package android:name="org.freedownloadmanager.fdm" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />

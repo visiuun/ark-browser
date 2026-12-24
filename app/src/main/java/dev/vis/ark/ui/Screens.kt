@@ -154,6 +154,7 @@ private object SettingsScroll { var index = 0; var offset = 0; var leaving = fal
 fun SettingsScreen(activity: BrowserActivity, onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     var engineDialog by remember { mutableStateOf(false) }
     var langDialog by remember { mutableStateOf(false) }
+    var downloaderDialog by remember { mutableStateOf(false) }
     var dohDialog by remember { mutableStateOf(false) }
     var fireOnDialog by remember { mutableStateOf(false) }
     var fireproofDialog by remember { mutableStateOf(false) }
@@ -394,25 +395,26 @@ fun SettingsScreen(activity: BrowserActivity, onBack: () -> Unit, onOpen: (Scree
             item { SectionLabel("Your stuff".t) }
             item {
                 dev.vis.ark.data.Saved.load()
-                ClickRow("Bookmarks & reading list".t, "%s saved".t(dev.vis.ark.data.Saved.list.size), 0, 6) { onOpen(Screen.Saved) }
+                ClickRow("Bookmarks & reading list".t, "%s saved".t(dev.vis.ark.data.Saved.list.size), 0, 7) { onOpen(Screen.Saved) }
             }
             item {
                 val n = dev.vis.ark.data.Vault.logins.size
-                ClickRow("Passwords, passkeys & autofill".t, if (n == 0) "Save passwords, cards and addresses · passkeys".t else if (n == 1) "1 saved password · passkeys · cards · addresses".t else "%s saved passwords · passkeys · cards · addresses".t(n), 1, 6) { onOpen(Screen.Passwords) }
+                ClickRow("Passwords, passkeys & autofill".t, if (n == 0) "Save passwords, cards and addresses · passkeys".t else if (n == 1) "1 saved password · passkeys · cards · addresses".t else "%s saved passwords · passkeys · cards · addresses".t(n), 1, 7) { onOpen(Screen.Passwords) }
             }
             item {
                 // Counted off the main thread: a long history made opening Settings stutter.
                 var pages by remember { mutableStateOf<Int?>(null) }
                 val hv = HistoryStore.version.intValue
                 LaunchedEffect(hv) { pages = withContext(Dispatchers.IO) { runCatching { HistoryStore.count() }.getOrDefault(0) } }
-                ClickRow("History".t, pages?.let { "%s pages".t(it) } ?: "Pages you've visited".t, 2, 6) { onOpen(Screen.History) }
+                ClickRow("History".t, pages?.let { "%s pages".t(it) } ?: "Pages you've visited".t, 2, 7) { onOpen(Screen.History) }
             }
-            item { ClickRow("Downloads".t, "%s files".t(Downloads.all().size), 3, 6) { onOpen(Screen.Downloads) } }
-            item { ClickRow("Add-ons".t, "%s installed · uBlock Origin, Dark Reader…".t(Engine.extensions.size), 4, 6) { onOpen(Screen.Extensions) } }
+            item { ClickRow("Downloads".t, "%s files".t(Downloads.all().size), 3, 7) { onOpen(Screen.Downloads) } }
+            item { ClickRow("Download with".t, remember(Prefs.downloader, downloaderDialog) { dev.vis.ark.browser.Downloaders.chosen(activity) } ?: "Ark", 4, 7) { downloaderDialog = true } }
+            item { ClickRow("Add-ons".t, "%s installed · uBlock Origin, Dark Reader…".t(Engine.extensions.size), 5, 7) { onOpen(Screen.Extensions) } }
             item {
                 dev.vis.ark.browser.WebApps.load()
                 val n = dev.vis.ark.browser.WebApps.apps.size
-                ClickRow("Installed web apps".t, if (n == 0) "Install a site from the menu when it offers an app".t else "%s installed".t(n), 5, 6) { appsDialog = true }
+                ClickRow("Installed web apps".t, if (n == 0) "Install a site from the menu when it offers an app".t else "%s installed".t(n), 6, 7) { appsDialog = true }
             }
 
             item { SectionLabel("Backup".t) }
@@ -453,6 +455,27 @@ fun SettingsScreen(activity: BrowserActivity, onBack: () -> Unit, onOpen: (Scree
         }
     }
 
+    if (downloaderDialog) AlertDialog(
+        onDismissRequest = { downloaderDialog = false },
+        title = { Text("Download with".t) },
+        text = {
+            val apps = remember { dev.vis.ark.browser.Downloaders.installed(activity) }
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                val now = Prefs.downloader.takeIf { p -> apps.any { it.pkg == p } }.orEmpty()
+                (listOf("" to "Ark") + apps.map { it.pkg to it.name }).forEach { (pkg, name) ->
+                    Row(Modifier.fillMaxWidth().clip(CircleShape).selectable(selected = now == pkg, role = androidx.compose.ui.semantics.Role.RadioButton) { Prefs.downloader = pkg; downloaderDialog = false }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(now == pkg, null); Spacer(Modifier.width(10.dp)); Text(name)
+                    }
+                }
+                Text(
+                    if (apps.isEmpty()) "No download manager found. Once you install one, it shows up here.".t
+                    else "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.".t,
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton({ downloaderDialog = false }) { Text("Done".t) } },
+    )
     if (langDialog) AlertDialog(
         onDismissRequest = { langDialog = false },
         title = { Text("Language".t) },

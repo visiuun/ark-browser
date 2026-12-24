@@ -1104,5 +1104,12 @@
 "Gradient glass": "Vetro sfumato",
 "The bar's glass thins out upwards until the page shows through clearly": "Il vetro della barra si dirada verso l'alto finché la pagina si vede nitida",
 "Glass strength": "Intensità del vetro",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Più bassa: meno sfocatura e la pagina si vede di più. Più alta: più sfocatura e più colore."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Più bassa: meno sfocatura e la pagina si vede di più. Più alta: più sfocatura e più colore.",
+"Download with": "Scarica con",
+"Sent to %s": "Inviato a %s",
+"Use Ark": "Usa Ark",
+"No download manager found. Once you install one, it shows up here.": "Nessun gestore di download trovato. Quando ne installi uno, compare qui.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "L'app riceve l'indirizzo del file, non i tuoi accessi. I file delle schede private li scarica sempre Ark.",
+"Move earlier": "Sposta prima",
+"Move later": "Sposta dopo"
 }

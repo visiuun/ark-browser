@@ -2,6 +2,9 @@
 
 package dev.vis.ark.ui
 
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.indication
 import dev.vis.ark.t
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -204,15 +207,37 @@ fun SearchSheetContent(
         Text("Pinned".t, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp, top = 26.dp, bottom = 14.dp))
         if (Prefs.visiblePins().isEmpty()) {
             Text("Pin sites from the menu to see them here.".t, color = cs.onSurfaceVariant, modifier = Modifier.padding(6.dp))
-        } else LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 8.dp)) {
-            items(Prefs.visiblePins(), key = { it.url }) { pin -> Box {
+        } else {
+        val row = androidx.compose.foundation.lazy.rememberLazyListState()
+        val drag = remember { PinDrag() }
+        // The first card is what the row holds on to: when it moves, the row stays where it was instead of following it.
+        val moved = { row.requestScrollToItem(row.firstVisibleItemIndex, row.firstVisibleItemScrollOffset) }
+        // A card dragged to either end of the row brings the next ones into view.
+        LaunchedEffect(drag.key) {
+            if (drag.key == null) return@LaunchedEffect
+            while (true) {
+                androidx.compose.runtime.withFrameNanos { }
+                val by = when {
+                    drag.middle.x < row.layoutInfo.viewportStartOffset + 180 -> -14f
+                    drag.middle.x > row.layoutInfo.viewportEndOffset - 180 -> 14f
+                    else -> 0f
+                }
+                if (by != 0f && row.scrollBy(by) != 0f && drag.settle()) moved()
+            }
+        }
+        LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(end = 8.dp)) {
+            items(Prefs.visiblePins(), key = { pinKey(it) }) { pin ->
+                val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val up = drag.key == pinKey(pin)
+                Box(
+                    (if (up) Modifier.zIndex(1f) else Modifier.animateItem())
+                        .clickable(touch, null) { if (editing) editing = false else go(pin.url) }
+                        .pinPlace(drag, pin, onHold = { editing = true }, onMoved = moved),
+                ) { Box(Modifier.pinFace(drag, pin, glides = false)) {
                 val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: pin.url
                 Surface(
                     shape = RoundedCornerShape(20.dp), color = cs.surfaceContainerHighest.glassy,
-                    modifier = Modifier.size(width = 136.dp, height = 84.dp).combinedClickable(
-                        onClick = { if (editing) editing = false else go(pin.url) },
-                        onLongClickLabel = "Edit".t, onLongClick = { editing = true },
-                    ),
+                    modifier = Modifier.size(width = 136.dp, height = 84.dp).clip(RoundedCornerShape(20.dp)).indication(touch, androidx.compose.foundation.LocalIndication.current),
                 ) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Favicon(Net.faviconFor(host), host, 28.dp, container = cs.surfaceContainerLow)
@@ -220,7 +245,8 @@ fun SearchSheetContent(
                     }
                 }
                 UnpinBadge(pin, editing, Modifier.align(Alignment.TopEnd))
-            } }
+            } } }
+        }
         }
         Spacer(Modifier.height(18.dp))
     } else {

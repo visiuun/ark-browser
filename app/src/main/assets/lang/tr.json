@@ -1104,5 +1104,12 @@
 "Gradient glass": "Geçişli cam",
 "The bar's glass thins out upwards until the page shows through clearly": "Çubuğun camı yukarı doğru incelir, sonunda sayfa net görünür",
 "Glass strength": "Cam gücü",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Düşük: daha az bulanıklık, sayfa daha çok görünür. Yüksek: daha çok bulanıklık ve daha çok renk."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Düşük: daha az bulanıklık, sayfa daha çok görünür. Yüksek: daha çok bulanıklık ve daha çok renk.",
+"Download with": "Şununla indir",
+"Sent to %s": "%s uygulamasına gönderildi",
+"Use Ark": "Ark'ı kullan",
+"No download manager found. Once you install one, it shows up here.": "İndirme yöneticisi bulunamadı. Bir tane yüklediğinizde burada görünür.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Uygulama dosyanın adresini alır, oturum bilgilerinizi almaz. Gizli sekmelerdeki dosyaları yine Ark indirir.",
+"Move earlier": "Öne taşı",
+"Move later": "Arkaya taşı"
 }

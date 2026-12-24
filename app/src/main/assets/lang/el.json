@@ -1104,5 +1104,12 @@
 "Gradient glass": "Γυαλί με διαβάθμιση",
 "The bar's glass thins out upwards until the page shows through clearly": "Το γυαλί της γραμμής αραιώνει προς τα πάνω, ώσπου η σελίδα να φαίνεται καθαρά",
 "Glass strength": "Ένταση γυαλιού",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Χαμηλότερα: λιγότερο θόλωμα και η σελίδα φαίνεται περισσότερο. Υψηλότερα: περισσότερο θόλωμα και περισσότερο χρώμα."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Χαμηλότερα: λιγότερο θόλωμα και η σελίδα φαίνεται περισσότερο. Υψηλότερα: περισσότερο θόλωμα και περισσότερο χρώμα.",
+"Download with": "Λήψη με",
+"Sent to %s": "Στάλθηκε σε %s",
+"Use Ark": "Χρήση του Ark",
+"No download manager found. Once you install one, it shows up here.": "Δεν βρέθηκε διαχειριστής λήψεων. Μόλις εγκαταστήσετε έναν, θα εμφανιστεί εδώ.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Η εφαρμογή λαμβάνει τη διεύθυνση του αρχείου, όχι τις συνδέσεις σας. Τα αρχεία από ιδιωτικές καρτέλες τα κατεβάζει πάντα το ίδιο το Ark.",
+"Move earlier": "Μετακίνηση πιο μπροστά",
+"Move later": "Μετακίνηση πιο πίσω"
 }

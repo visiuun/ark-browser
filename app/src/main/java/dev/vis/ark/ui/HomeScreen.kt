@@ -2,6 +2,8 @@
 
 package dev.vis.ark.ui
 
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.indication
 import dev.vis.ark.t
 import android.Manifest
 import android.annotation.SuppressLint
@@ -190,14 +192,19 @@ private fun HomePins() {
     val pins = Prefs.visiblePins()
     var adding by remember { mutableStateOf(false) }
     var editing by rememberPinEditing()
+    val drag = remember { PinDrag() }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(14.dp), maxItemsInEachRow = 4, modifier = Modifier.fillMaxWidth()) {
-        pins.forEachIndexed { i, pin ->
+        pins.forEachIndexed { i, pin -> androidx.compose.runtime.key(pinKey(pin)) {
             val host = android.net.Uri.parse(pin.url).host?.removePrefix("www.") ?: ""
+            val touch = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Box(
+                Modifier.weight(1f).zIndex(if (drag.key == pinKey(pin)) 1f else 0f)
+                    .clickable(touch, null) { if (editing) editing = false else Browser.newTab(pin.url) }
+                    .pinPlace(drag, pin, onHold = { editing = true }),
+            ) {
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).combinedClickable(
-                    onClick = { if (editing) editing = false else Browser.newTab(pin.url) },
-                    onLongClickLabel = "Edit".t, onLongClick = { editing = true },
-                ).padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().pinFace(drag, pin, glides = true).clip(RoundedCornerShape(20.dp))
+                    .indication(touch, androidx.compose.foundation.LocalIndication.current).padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box {
@@ -207,7 +214,8 @@ private fun HomePins() {
                 Spacer(Modifier.height(8.dp))
                 FitText(pin.title, style = MaterialTheme.typography.labelMedium)
             }
-        }
+            }
+        } }
         Column(
             Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable { adding = true }.padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

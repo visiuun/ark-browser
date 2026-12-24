@@ -81,7 +81,7 @@ Because Ark runs on GeckoView, the things Arc can't do are just... there:
 |---|---|
 | **Location** | Real GPS and network location, with a proper Android permission prompt |
 | **Camera & mic** | `getUserMedia` for calls, QR scanners and voice |
-| **Downloads** | Progress notifications, saved to your Downloads folder; pause, resume and retry, even after Android closes Ark |
+| **Downloads** | Progress notifications, saved to your Downloads folder; pause, resume and retry, even after Android closes Ark. Or hand them to a download manager you have installed |
 | **File uploads** | File picker and direct camera capture for `<input type=file>` |
 | **Firefox add-ons** | Search addons.mozilla.org in Ark, see each add-on's permissions in plain words before adding it, update it, and choose whether it runs in private tabs. Each add-on's toolbar button sits at the bottom of the menu: tap it to open the add-on's panel (uBlock Origin's power switch, element picker and zapper, Dark Reader's sliders) |
 | **Web apps** | Install any site with a web app manifest as an app with its own icon, window and splash screen |

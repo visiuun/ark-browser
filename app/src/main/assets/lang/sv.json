@@ -1104,5 +1104,12 @@
 "Gradient glass": "Tonat glas",
 "The bar's glass thins out upwards until the page shows through clearly": "Fältets glas tunnas ut uppåt tills sidan syns klart",
 "Glass strength": "Glasstyrka",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Lägre: mindre oskärpa och sidan syns mer igenom. Högre: mer oskärpa och mer färg."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Lägre: mindre oskärpa och sidan syns mer igenom. Högre: mer oskärpa och mer färg.",
+"Download with": "Ladda ner med",
+"Sent to %s": "Skickat till %s",
+"Use Ark": "Använd Ark",
+"No download manager found. Once you install one, it shows up here.": "Ingen nedladdningshanterare hittades. När du installerar en visas den här.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Appen får filens adress, inte dina inloggningar. Filer från privata flikar laddar Ark fortfarande ner själv.",
+"Move earlier": "Flytta framåt",
+"Move later": "Flytta bakåt"
 }

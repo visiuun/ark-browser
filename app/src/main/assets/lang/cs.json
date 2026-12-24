@@ -1104,5 +1104,12 @@
 "Gradient glass": "Přechodové sklo",
 "The bar's glass thins out upwards until the page shows through clearly": "Sklo lišty směrem nahoru řídne, až je stránka vidět zřetelně",
 "Glass strength": "Síla skla",
-"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Nižší: méně rozmazání a stránka více prosvítá. Vyšší: více rozmazání a více barvy."
+"Lower: less blur and more of the page showing through. Higher: more blur and more colour.": "Nižší: méně rozmazání a stránka více prosvítá. Vyšší: více rozmazání a více barvy.",
+"Download with": "Stahovat pomocí",
+"Sent to %s": "Odesláno do %s",
+"Use Ark": "Použít Ark",
+"No download manager found. Once you install one, it shows up here.": "Nenalezen žádný správce stahování. Jakmile nějaký nainstalujete, objeví se tady.",
+"The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Aplikace dostane adresu souboru, ne vaše přihlášení. Soubory ze soukromých karet stahuje dál sám Ark.",
+"Move earlier": "Posunout dopředu",
+"Move later": "Posunout dozadu"
 }

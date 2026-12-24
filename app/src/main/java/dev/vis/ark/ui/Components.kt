@@ -2,6 +2,8 @@
 
 package dev.vis.ark.ui
 
+import androidx.compose.foundation.layout.imeAnimationSource
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.Velocity
@@ -167,6 +169,27 @@ fun ArcSheet(
             }
         }
     }
+}
+
+/**
+ * The keyboard's height for a web page: it changes once per opening or closing instead of on every frame of the
+ * keyboard's slide, because a page laid out anew each frame flickers. Opening, the keyboard first slides over the
+ * page and the page then makes room; closing, the page is full height again before the keyboard moves off it.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun steadyIme(): androidx.compose.foundation.layout.WindowInsets {
+    val from = androidx.compose.foundation.layout.WindowInsets.imeAnimationSource
+    val to = androidx.compose.foundation.layout.WindowInsets.imeAnimationTarget
+    return remember(from, to) { ImeInsets { d -> minOf(from.getBottom(d), to.getBottom(d)) } }
+}
+
+/** Insets with only a bottom, read anew whenever it's asked for. */
+class ImeInsets(private val bottom: (androidx.compose.ui.unit.Density) -> Int) : androidx.compose.foundation.layout.WindowInsets {
+    override fun getLeft(density: androidx.compose.ui.unit.Density, layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0
+    override fun getTop(density: androidx.compose.ui.unit.Density) = 0
+    override fun getRight(density: androidx.compose.ui.unit.Density, layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0
+    override fun getBottom(density: androidx.compose.ui.unit.Density) = bottom(density)
 }
 
 fun Modifier.pointerInputTap(onTap: () -> Unit): Modifier =

@@ -2,6 +2,9 @@
 
 package dev.vis.ark.ui
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
 import dev.vis.ark.t
 import android.graphics.Bitmap
 import android.view.View
@@ -89,7 +92,25 @@ fun ArkRoot(activity: BrowserActivity) {
     var gecko by remember { mutableStateOf<GeckoView?>(null) }
     val tab = Browser.current
     val dark = isAppDark()
-    val ime = WindowInsets.isImeVisible
+    // The keyboard belongs to the page only when nothing covers the page: search, the tab switcher and Ark's own
+    // screens make room for it themselves, and the page behind them stays as it is until it has slid away.
+    val keyboard = WindowInsets.ime
+    val steady = steadyIme()
+    val screenDensity = androidx.compose.ui.platform.LocalDensity.current
+    fun covered() = sheet != null || switcher || screen != Screen.None
+    var behind by remember { mutableStateOf(false) }
+    LaunchedEffect(covered()) {
+        if (covered()) behind = true
+        else {
+            kotlinx.coroutines.withTimeoutOrNull(800) { snapshotFlow { keyboard.getBottom(screenDensity) }.first { it == 0 } }
+            behind = false
+        }
+    }
+    // Read here rather than while laying out, so the page and the bottom bar change in one and the same frame.
+    val imePx by remember(steady, screenDensity) { androidx.compose.runtime.derivedStateOf { if (behind || covered()) 0 else steady.getBottom(screenDensity) } }
+    val ime = imePx > 0
+    val imeNow by androidx.compose.runtime.rememberUpdatedState(imePx)
+    val pageIme = remember(keyboard) { ImeInsets { d -> if (finding && !behind && !covered()) keyboard.getBottom(d) else imeNow } }
     val snackHost = remember { SnackbarHostState() }
     if (sheet != null) lastSheet = sheet
     LaunchedEffect(tab?.id, tab?.host, switcher, screen) { customizing?.let { if (switcher || screen != Screen.None || it.first != tab?.id || it.second != tab.host) customizing = null } }
@@ -289,8 +310,8 @@ fun ArkRoot(activity: BrowserActivity) {
             sheet != null -> sheet = null
             screen != Screen.None -> screen = Screen.None
             switcher -> switcher = false
-            finding -> finding = false
-            Browser.fullscreen -> t?.session?.exitFullScreen()
+            finding && t != null -> finding = false
+            Browser.fullscreen && t != null -> t.session?.exitFullScreen()
             t != null && t.picking -> Browser.pickElement(t)
             t != null && t.reader -> Browser.toggleReader(t, cs.surface.toArgb(), cs.onSurface.toArgb(), cs.primary.toArgb())
             // A page that failed to load with nowhere to go back to: Back returns to the address bar to fix it.
@@ -332,7 +353,7 @@ fun ArkRoot(activity: BrowserActivity) {
     androidx.compose.runtime.CompositionLocalProvider(LocalGlass provides glassState) {
     androidx.compose.material3.Surface(color = cs.surface, contentColor = cs.onSurface, modifier = Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(pageIme)) {
             if (!Browser.fullscreen && !BrowserActivity.inPip) Box(Modifier.fillMaxWidth().background(statusColor).windowInsetsTopHeight(WindowInsets.statusBars))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val epoch = Browser.viewEpoch
