@@ -86,7 +86,7 @@ Because Ark runs on GeckoView, the things Arc can't do are just... there:
 | **Firefox add-ons** | Search addons.mozilla.org in Ark, see each add-on's permissions in plain words before adding it, update it, and choose whether it runs in private tabs. Each add-on's toolbar button sits at the bottom of the menu: tap it to open the add-on's panel (uBlock Origin's power switch, element picker and zapper, Dark Reader's sliders) |
 | **Web apps** | Install any site with a web app manifest as an app with its own icon, window and splash screen |
 | **Notifications** | Web push and the Web Notifications API as real Android notifications |
-| **The rest** | WebAuthn/passkeys, password manager and autofill, fullscreen video, picture-in-picture, print, share |
+| **The rest** | Passkeys from apps like Bitwarden or 1Password (Google only opens its own for browsers it has approved), password manager and autofill, fullscreen video, picture-in-picture, print, share |
 
 ## Built-in ad blocker
 

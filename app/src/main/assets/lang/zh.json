@@ -333,8 +333,8 @@
 "Autofill service": "自动填充服务",
 "Choose which password manager fills apps and pages": "选择由哪个密码管理器为应用和页面填写",
 "Passkeys": "通行密钥",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "网站使用你在 Android 中选择的通行密钥提供商：Google 密码管理器、Bitwarden、1Password…",
-"Passkeys come from Google Password Manager on this Android version": "在此 Android 版本上，通行密钥来自 Google 密码管理器",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "网站使用你在 Android 中选择的通行密钥应用，例如 Bitwarden 或 1Password。Google 自家的只在 Google 批准的浏览器中打开。",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "在此 Android 版本上，通行密钥只能由 Google 提供，而 Google 不允许 Ark 使用",
 "Passkey not working?": "通行密钥不起作用？",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "Bitwarden 中的“Browser signature does not match”及类似错误",
 "Import or export": "导入或导出",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "未找到下载管理器。安装后会显示在这里。",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "该应用只会收到文件地址，不会收到你的登录信息。私密标签页中的文件仍由 Ark 下载。",
 "Move earlier": "前移",
-"Move later": "后移"
+"Move later": "后移",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "保存在 Google 密码管理器中的通行密钥以及安全密钥都要经过 Google。Google 只响应其名单上的浏览器，而 Ark 不在名单上。请用其他方式登录，或将通行密钥保存在 Bitwarden 等应用中（Android 14 或更高版本）。",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google 不允许 Ark 使用其通行密钥或安全密钥。请选择其他登录方式。",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "无法在此手机上使用通行密钥或安全密钥。请选择其他登录方式。"
 }

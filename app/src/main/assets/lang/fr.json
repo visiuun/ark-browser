@@ -333,8 +333,8 @@
 "Autofill service": "Service de remplissage automatique",
 "Choose which password manager fills apps and pages": "Choisissez le gestionnaire de mots de passe qui remplit les apps et les pages",
 "Passkeys": "Clés d’accès",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "Les sites utilisent les fournisseurs de clés d’accès choisis dans Android : Gestionnaire de mots de passe Google, Bitwarden, 1Password…",
-"Passkeys come from Google Password Manager on this Android version": "Sur cette version d’Android, les clés d’accès viennent du Gestionnaire de mots de passe Google",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "Les sites utilisent les applis de clés d’accès choisies dans Android, comme Bitwarden ou 1Password. Celle de Google ne s’ouvre que dans les navigateurs approuvés par Google.",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "Sur cette version d’Android, les clés d’accès viennent uniquement de Google, qui ne laisse pas Ark les utiliser",
 "Passkey not working?": "La clé d’accès ne fonctionne pas ?",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "« Browser signature does not match » dans Bitwarden et erreurs similaires",
 "Import or export": "Importer ou exporter",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "Aucun gestionnaire de téléchargement trouvé. Dès que vous en installez un, il apparaît ici.",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "L'application reçoit l'adresse du fichier, pas vos connexions. Ark télécharge toujours lui-même les fichiers des onglets privés.",
 "Move earlier": "Avancer",
-"Move later": "Reculer"
+"Move later": "Reculer",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Les clés d’accès du Gestionnaire de mots de passe Google et les clés de sécurité passent par Google. Il ne répond qu’aux navigateurs de sa propre liste, et Ark n’y figure pas. Connectez-vous autrement, ou gardez la clé d’accès dans une appli comme Bitwarden (Android 14 ou plus récent).",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google ne laisse pas Ark utiliser ses clés d’accès ni les clés de sécurité. Choisissez une autre façon de vous connecter.",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Aucune clé d’accès ou de sécurité n’a pu être utilisée sur ce téléphone. Choisissez une autre façon de vous connecter."
 }

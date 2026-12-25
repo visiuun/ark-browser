@@ -333,8 +333,8 @@
 "Autofill service": "Dienst voor automatisch invullen",
 "Choose which password manager fills apps and pages": "Kies welke wachtwoordbeheerder apps en pagina's invult",
 "Passkeys": "Toegangssleutels",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "Sites gebruiken de toegangssleutelproviders die je in Android kiest: Google Wachtwoordbeheer, Bitwarden, 1Password…",
-"Passkeys come from Google Password Manager on this Android version": "Op deze Android-versie komen toegangssleutels van Google Wachtwoordbeheer",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "Sites gebruiken de apps voor toegangssleutels die je in Android kiest, zoals Bitwarden of 1Password. Die van Google opent alleen in browsers die Google heeft goedgekeurd.",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "Op deze Android-versie komen toegangssleutels alleen van Google, en Google laat Ark ze niet gebruiken",
 "Passkey not working?": "Toegangssleutel werkt niet?",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "\"Browser signature does not match\" in Bitwarden en vergelijkbare fouten",
 "Import or export": "Importeren of exporteren",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "Geen downloadmanager gevonden. Zodra je er een installeert, verschijnt die hier.",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "De app krijgt het adres van het bestand, niet je aanmeldingen. Bestanden uit privétabbladen downloadt Ark nog steeds zelf.",
 "Move earlier": "Naar voren verplaatsen",
-"Move later": "Naar achteren verplaatsen"
+"Move later": "Naar achteren verplaatsen",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Toegangssleutels in Google Wachtwoordbeheer en beveiligingssleutels lopen via Google. Google antwoordt alleen browsers op de eigen lijst, en Ark staat daar niet op. Log op een andere manier in of bewaar de toegangssleutel in een app zoals Bitwarden (Android 14 of nieuwer).",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google laat Ark zijn toegangssleutels en beveiligingssleutels niet gebruiken. Kies een andere manier om in te loggen.",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Er kon geen toegangssleutel of beveiligingssleutel worden gebruikt op deze telefoon. Kies een andere manier om in te loggen."
 }

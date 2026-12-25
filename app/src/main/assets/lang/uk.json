@@ -333,8 +333,8 @@
 "Autofill service": "Служба автозаповнення",
 "Choose which password manager fills apps and pages": "Виберіть, який менеджер паролів заповнює застосунки та сторінки",
 "Passkeys": "Ключі доступу",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "Сайти використовують постачальників ключів доступу, яких ви вибрали в Android: Менеджер паролів Google, Bitwarden, 1Password…",
-"Passkeys come from Google Password Manager on this Android version": "У цій версії Android ключі доступу надходять із Менеджера паролів Google",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "Сайти використовують програми для ключів доступу, які ви вибрали в Android, як-от Bitwarden чи 1Password. Ключі від Google відкриваються лише в браузерах, схвалених Google.",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "У цій версії Android ключі доступу надає лише Google, а він не дозволяє Ark їх використовувати",
 "Passkey not working?": "Ключ доступу не працює?",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "«Browser signature does not match» у Bitwarden та схожі помилки",
 "Import or export": "Імпорт або експорт",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "Менеджер завантажень не знайдено. Щойно ви його встановите, він з'явиться тут.",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Застосунок отримує адресу файлу, а не ваші входи на сайти. Файли з приватних вкладок Ark і далі завантажує сам.",
 "Move earlier": "Перемістити раніше",
-"Move later": "Перемістити далі"
+"Move later": "Перемістити далі",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Ключі доступу з Менеджера паролів Google та електронні ключі працюють через Google. Він відповідає лише браузерам зі свого списку, а Ark у ньому немає. Увійдіть іншим способом або зберігайте ключ доступу в програмі на кшталт Bitwarden (Android 14 або новіша версія).",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google не дозволяє Ark використовувати свої ключі доступу та електронні ключі. Виберіть інший спосіб входу.",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "На цьому телефоні не вдалося використати ключ доступу чи електронний ключ. Виберіть інший спосіб входу."
 }

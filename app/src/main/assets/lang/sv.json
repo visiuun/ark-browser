@@ -333,8 +333,8 @@
 "Autofill service": "Autofyllningstjänst",
 "Choose which password manager fills apps and pages": "Välj vilken lösenordshanterare som fyller i appar och sidor",
 "Passkeys": "Åtkomstnycklar",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "Webbplatser använder de åtkomstnyckelleverantörer du väljer i Android: Google Lösenordshanterare, Bitwarden, 1Password…",
-"Passkeys come from Google Password Manager on this Android version": "På den här Android-versionen kommer åtkomstnycklar från Google Lösenordshanterare",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "Webbplatser använder de appar för åtkomstnycklar du väljer i Android, som Bitwarden eller 1Password. Googles egen öppnas bara i webbläsare som Google har godkänt.",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "På den här Android-versionen kommer åtkomstnycklar bara från Google, som inte låter Ark använda dem",
 "Passkey not working?": "Fungerar inte en åtkomstnyckel?",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "”Browser signature does not match” i Bitwarden och liknande fel",
 "Import or export": "Importera eller exportera",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "Ingen nedladdningshanterare hittades. När du installerar en visas den här.",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Appen får filens adress, inte dina inloggningar. Filer från privata flikar laddar Ark fortfarande ner själv.",
 "Move earlier": "Flytta framåt",
-"Move later": "Flytta bakåt"
+"Move later": "Flytta bakåt",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Åtkomstnycklar i Google Lösenordshanterare och säkerhetsnycklar går via Google. Google svarar bara webbläsare på sin egen lista, och Ark finns inte på den. Logga in på ett annat sätt eller spara åtkomstnyckeln i en app som Bitwarden (Android 14 eller senare).",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google låter inte Ark använda sina åtkomstnycklar eller säkerhetsnycklar. Välj ett annat sätt att logga in.",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Ingen åtkomstnyckel eller säkerhetsnyckel kunde användas på den här telefonen. Välj ett annat sätt att logga in."
 }

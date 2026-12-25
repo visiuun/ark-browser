@@ -333,8 +333,8 @@
 "Autofill service": "Otomatik doldurma hizmeti",
 "Choose which password manager fills apps and pages": "Uygulamaları ve sayfaları hangi parola yöneticisinin dolduracağını seç",
 "Passkeys": "Geçiş anahtarları",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "Siteler, Android'de seçtiğin geçiş anahtarı sağlayıcılarını kullanır: Google Parola Yöneticisi, Bitwarden, 1Password…",
-"Passkeys come from Google Password Manager on this Android version": "Bu Android sürümünde geçiş anahtarları Google Parola Yöneticisi'nden gelir",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "Siteler, Android'de seçtiğin Bitwarden veya 1Password gibi geçiş anahtarı uygulamalarını kullanır. Google'ınki yalnızca Google'ın onayladığı tarayıcılarda açılır.",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "Bu Android sürümünde geçiş anahtarları yalnızca Google'dan gelir ve Google, Ark'ın bunları kullanmasına izin vermiyor",
 "Passkey not working?": "Geçiş anahtarı çalışmıyor mu?",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "Bitwarden'da «Browser signature does not match» ve benzeri hatalar",
 "Import or export": "İçe veya dışa aktar",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "İndirme yöneticisi bulunamadı. Bir tane yüklediğinizde burada görünür.",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "Uygulama dosyanın adresini alır, oturum bilgilerinizi almaz. Gizli sekmelerdeki dosyaları yine Ark indirir.",
 "Move earlier": "Öne taşı",
-"Move later": "Arkaya taşı"
+"Move later": "Arkaya taşı",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Google Parola Yöneticisi'ndeki geçiş anahtarları ve güvenlik anahtarları Google üzerinden çalışır. Google yalnızca kendi listesindeki tarayıcılara yanıt verir ve Ark bu listede değil. Başka bir yolla oturum aç veya geçiş anahtarını Bitwarden gibi bir uygulamada sakla (Android 14 veya üstü).",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google, Ark'ın geçiş anahtarlarını veya güvenlik anahtarlarını kullanmasına izin vermiyor. Oturum açmak için başka bir yol seç.",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Bu telefonda geçiş anahtarı veya güvenlik anahtarı kullanılamadı. Oturum açmak için başka bir yol seç."
 }

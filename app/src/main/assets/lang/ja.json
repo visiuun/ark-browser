@@ -333,8 +333,8 @@
 "Autofill service": "自動入力サービス",
 "Choose which password manager fills apps and pages": "アプリとページに入力するパスワードマネージャーを選択",
 "Passkeys": "パスキー",
-"Sites use the passkey providers you pick in Android: Google Password Manager, Bitwarden, 1Password…": "サイトは Android で選択したパスキーのプロバイダーを使用します: Google パスワード マネージャー、Bitwarden、1Password など",
-"Passkeys come from Google Password Manager on this Android version": "この Android バージョンでは、パスキーは Google パスワード マネージャーから提供されます",
+"Sites use the passkey apps you pick in Android, like Bitwarden or 1Password. Google's own only opens for browsers Google has approved.": "サイトは、Bitwarden や 1Password など、Android で選択したパスキーアプリを使用します。Google のものは、Google が承認したブラウザでのみ開きます。",
+"On this Android version passkeys only come from Google, which doesn't let Ark use them": "この Android バージョンでは、パスキーは Google からのみ提供され、Google は Ark での使用を許可していません",
 "Passkey not working?": "パスキーが機能しませんか？",
 "\"Browser signature does not match\" in Bitwarden and similar errors": "Bitwarden などで表示される「Browser signature does not match」などのエラー",
 "Import or export": "インポート／エクスポート",
@@ -1111,5 +1111,8 @@
 "No download manager found. Once you install one, it shows up here.": "ダウンロードマネージャーが見つかりません。インストールするとここに表示されます。",
 "The app gets the file's address, not your sign-ins. Ark still downloads files from private tabs itself.": "アプリに渡されるのはファイルのアドレスだけで、ログイン情報は渡されません。プライベートタブのファイルは引き続き Ark がダウンロードします。",
 "Move earlier": "前へ移動",
-"Move later": "後ろへ移動"
+"Move later": "後ろへ移動",
+"Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Google パスワード マネージャーに保存したパスキーとセキュリティ キーは Google を経由します。Google は自社のリストにあるブラウザにのみ応答し、Ark はリストにありません。別の方法でログインするか、Bitwarden などのアプリにパスキーを保存してください(Android 14 以降)。",
+"Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google は Ark でのパスキーやセキュリティ キーの使用を許可していません。別のログイン方法を選んでください。",
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "このスマートフォンではパスキーやセキュリティ キーを使用できませんでした。別のログイン方法を選んでください。"
 }
