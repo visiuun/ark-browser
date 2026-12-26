@@ -1114,5 +1114,7 @@
 "Move later": "Arkaya taşı",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Google Parola Yöneticisi'ndeki geçiş anahtarları ve güvenlik anahtarları Google üzerinden çalışır. Google yalnızca kendi listesindeki tarayıcılara yanıt verir ve Ark bu listede değil. Başka bir yolla oturum aç veya geçiş anahtarını Bitwarden gibi bir uygulamada sakla (Android 14 veya üstü).",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google, Ark'ın geçiş anahtarlarını veya güvenlik anahtarlarını kullanmasına izin vermiyor. Oturum açmak için başka bir yol seç.",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "Bu telefonda geçiş anahtarı veya güvenlik anahtarı kullanılamadı. Oturum açmak için başka bir yol seç."
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Bu telefonda geçiş anahtarı veya güvenlik anahtarı kullanılamadı. Oturum açmak için başka bir yol seç.",
+"Version history": "Sürüm geçmişi",
+"What's new in every version of Ark": "Ark'ın her sürümündeki yenilikler"
 }

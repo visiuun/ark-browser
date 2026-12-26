@@ -91,7 +91,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-enum class Screen { None, Settings, History, Downloads, Extensions, Saved, Passwords, Ai, Appearance, Sites }
+enum class Screen { None, Settings, History, Downloads, Extensions, Saved, Passwords, Ai, Appearance, Sites, Versions }
 
 @Composable
 fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
@@ -102,7 +102,7 @@ fun FullScreen(title: String, onBack: () -> Unit, actions: @Composable () -> Uni
             Spacer(Modifier.weight(1f))
             actions()
         }
-        Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 12.dp).semantics { heading() })
+        FitText(title, Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp).semantics { heading() }, MaterialTheme.typography.displaySmall, lines = 2)
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
 }
@@ -436,7 +436,7 @@ fun SettingsScreen(activity: BrowserActivity, onBack: () -> Unit, onOpen: (Scree
             item { ClickRow("about:config", "Every Gecko preference, for experts".t, 3, 4) { Browser.newTab("about:config"); onBack() } }
 
             item { SectionLabel("Updates".t) }
-            item { UpdateSection(onOpenPage = { Browser.open(it, inNewTab = true); onBack() }) }
+            item { UpdateSection(onOpenPage = { Browser.open(it, inNewTab = true); onBack() }, onVersions = { onOpen(Screen.Versions) }) }
 
             item { SectionLabel("About".t) }
             item {

@@ -1114,5 +1114,7 @@
 "Move later": "Reculer",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Les clés d’accès du Gestionnaire de mots de passe Google et les clés de sécurité passent par Google. Il ne répond qu’aux navigateurs de sa propre liste, et Ark n’y figure pas. Connectez-vous autrement, ou gardez la clé d’accès dans une appli comme Bitwarden (Android 14 ou plus récent).",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google ne laisse pas Ark utiliser ses clés d’accès ni les clés de sécurité. Choisissez une autre façon de vous connecter.",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "Aucune clé d’accès ou de sécurité n’a pu être utilisée sur ce téléphone. Choisissez une autre façon de vous connecter."
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Aucune clé d’accès ou de sécurité n’a pu être utilisée sur ce téléphone. Choisissez une autre façon de vous connecter.",
+"Version history": "Historique des versions",
+"What's new in every version of Ark": "Les nouveautés de chaque version d'Ark"
 }

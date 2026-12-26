@@ -1114,5 +1114,7 @@
 "Move later": "Перемістити далі",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Ключі доступу з Менеджера паролів Google та електронні ключі працюють через Google. Він відповідає лише браузерам зі свого списку, а Ark у ньому немає. Увійдіть іншим способом або зберігайте ключ доступу в програмі на кшталт Bitwarden (Android 14 або новіша версія).",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google не дозволяє Ark використовувати свої ключі доступу та електронні ключі. Виберіть інший спосіб входу.",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "На цьому телефоні не вдалося використати ключ доступу чи електронний ключ. Виберіть інший спосіб входу."
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "На цьому телефоні не вдалося використати ключ доступу чи електронний ключ. Виберіть інший спосіб входу.",
+"Version history": "Історія версій",
+"What's new in every version of Ark": "Що нового в кожній версії Ark"
 }

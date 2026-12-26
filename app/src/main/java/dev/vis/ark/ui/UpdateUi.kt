@@ -103,14 +103,14 @@ private fun UpdateAction(onOpenPage: (String) -> Unit) {
 
 /** The "Updates" rows in Settings › About. */
 @Composable
-fun UpdateSection(onOpenPage: (String) -> Unit) {
+fun UpdateSection(onOpenPage: (String) -> Unit, onVersions: () -> Unit) {
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val notifyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val state = Updater.state.value
     val needsNotify = Build.VERSION.SDK_INT >= 33 && Prefs.autoUpdate &&
         ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-    val count = if (needsNotify) 3 else 2
+    val count = if (needsNotify) 4 else 3
 
     Surface(shape = segmentShape(0, count), color = cs.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -154,4 +154,5 @@ fun UpdateSection(onOpenPage: (String) -> Unit) {
             }
         }
     }
+    ClickRow("Version history".t, "What's new in every version of Ark".t, count - 1, count, onVersions)
 }

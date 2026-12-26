@@ -1114,5 +1114,7 @@
 "Move later": "後ろへ移動",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Google パスワード マネージャーに保存したパスキーとセキュリティ キーは Google を経由します。Google は自社のリストにあるブラウザにのみ応答し、Ark はリストにありません。別の方法でログインするか、Bitwarden などのアプリにパスキーを保存してください(Android 14 以降)。",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google は Ark でのパスキーやセキュリティ キーの使用を許可していません。別のログイン方法を選んでください。",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "このスマートフォンではパスキーやセキュリティ キーを使用できませんでした。別のログイン方法を選んでください。"
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "このスマートフォンではパスキーやセキュリティ キーを使用できませんでした。別のログイン方法を選んでください。",
+"Version history": "バージョン履歴",
+"What's new in every version of Ark": "Arkの各バージョンの新機能と変更点"
 }

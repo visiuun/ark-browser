@@ -538,6 +538,7 @@ fun ArkRoot(activity: BrowserActivity) {
                 Screen.Ai -> AiProviderScreen(onBack = { screen = Screen.Settings })
                 Screen.Appearance -> AppearanceScreen(onBack = { screen = Screen.Settings }, onSites = { screen = Screen.Sites })
                 Screen.Sites -> CustomizedSitesScreen(onBack = { screen = Screen.Appearance }, onOpenSite = { screen = Screen.None; Browser.newTab("https://$it") })
+                Screen.Versions -> VersionHistoryScreen(onBack = { screen = Screen.Settings })
             }
         }
 

@@ -1114,5 +1114,7 @@
 "Move later": "뒤로 이동",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Google 비밀번호 관리자에 저장된 패스키와 보안 키는 Google을 거쳐요. Google은 자체 목록에 있는 브라우저에만 응답하는데 Ark는 목록에 없어요. 다른 방법으로 로그인하거나 Bitwarden 같은 앱에 패스키를 보관하세요(Android 14 이상).",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google은 Ark가 패스키나 보안 키를 사용하도록 허용하지 않아요. 다른 로그인 방법을 선택하세요.",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "이 휴대전화에서 패스키나 보안 키를 사용할 수 없었어요. 다른 로그인 방법을 선택하세요."
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "이 휴대전화에서 패스키나 보안 키를 사용할 수 없었어요. 다른 로그인 방법을 선택하세요.",
+"Version history": "버전 기록",
+"What's new in every version of Ark": "Ark 버전별 새로운 기능과 변경 사항"
 }

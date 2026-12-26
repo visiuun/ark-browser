@@ -1114,5 +1114,7 @@
 "Move later": "Μετακίνηση πιο πίσω",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Τα κλειδιά πρόσβασης στον Διαχειριστή κωδικών Google και τα κλειδιά ασφαλείας περνούν από την Google. Απαντά μόνο σε προγράμματα περιήγησης της δικής της λίστας και το Ark δεν είναι σε αυτήν. Συνδεθείτε με άλλον τρόπο ή κρατήστε το κλειδί πρόσβασης σε εφαρμογή όπως το Bitwarden (Android 14 ή νεότερο).",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Η Google δεν επιτρέπει στο Ark να χρησιμοποιεί τα κλειδιά πρόσβασης ή ασφαλείας της. Επιλέξτε άλλον τρόπο σύνδεσης.",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "Δεν ήταν δυνατή η χρήση κλειδιού πρόσβασης ή ασφαλείας σε αυτό το τηλέφωνο. Επιλέξτε άλλον τρόπο σύνδεσης."
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Δεν ήταν δυνατή η χρήση κλειδιού πρόσβασης ή ασφαλείας σε αυτό το τηλέφωνο. Επιλέξτε άλλον τρόπο σύνδεσης.",
+"Version history": "Ιστορικό εκδόσεων",
+"What's new in every version of Ark": "Τι νέο υπάρχει σε κάθε έκδοση του Ark"
 }

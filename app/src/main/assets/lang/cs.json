@@ -1114,5 +1114,7 @@
 "Move later": "Posunout dozadu",
 "Passkeys saved in Google Password Manager, and security keys, go through Google. It only answers browsers on its own list, and Ark isn't on it. Use another way to sign in, or keep the passkey in an app like Bitwarden (Android 14 or newer).": "Přístupové klíče uložené ve Správci hesel Google a bezpečnostní klíče jdou přes Google. Ten odpovídá jen prohlížečům na svém seznamu a Ark na něm není. Přihlaste se jiným způsobem, nebo mějte přístupový klíč v aplikaci, jako je Bitwarden (Android 14 nebo novější).",
 "Google doesn't let Ark use its passkeys or security keys. Choose another way to sign in.": "Google nedovoluje Arku používat své přístupové ani bezpečnostní klíče. Zvolte jiný způsob přihlášení.",
-"No passkey or security key could be used on this phone. Choose another way to sign in.": "Na tomto telefonu nešlo použít žádný přístupový ani bezpečnostní klíč. Zvolte jiný způsob přihlášení."
+"No passkey or security key could be used on this phone. Choose another way to sign in.": "Na tomto telefonu nešlo použít žádný přístupový ani bezpečnostní klíč. Zvolte jiný způsob přihlášení.",
+"Version history": "Historie verzí",
+"What's new in every version of Ark": "Co je nového v každé verzi Arku"
 }
