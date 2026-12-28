@@ -194,7 +194,7 @@ Ark checks GitHub releases once a day. When a new version is out you get a notif
 
 ## Encrypted backup
 
-**Settings › Backup › Encrypted backup** saves one file, locked with a password you choose, with your settings, profiles, spaces and pins, open tabs, history, and saved passwords, cards and addresses. Restore it on a new phone from the same place. Website sign-ins aren't included, so you'll sign in to sites again. The file is encrypted with AES-256-GCM using a key derived from your password (PBKDF2); if you forget the password, it can't be opened.
+**Settings › Backup › Encrypted backup** saves one file, locked with a password you choose, with your settings, profiles, spaces and pins, open tabs, history, and saved passwords, cards and addresses. Restore it on a new phone from the same place. Website sign-ins aren't included, so you'll sign in to sites again. The file is encrypted with AES-256-GCM using a key derived from your password (PBKDF2); if you forget the password, it can't be opened. Making another browser? [The backup format](docs/backup-format.md) explains how to read the file, with the user's password.
 
 ## Forget everything, lock everything
 
