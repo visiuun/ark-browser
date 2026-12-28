@@ -58,6 +58,7 @@ Setup      Install Ark.apk and open it. Optionally set it as your default browse
 | **Web apps** | Install sites as apps with their own icon and window |
 | **Reader tools** | Reading mode, Listen (read aloud), translate on device |
 | **Customize site** | Any website in Ark's own theme, tinted, or with light and dark swapped; its font, letters and zoom; hide parts of it for good |
+| **DevTools** | Console, elements and styles, network, storage and sources for the page you are on |
 | **Yours to shape** | Colours, fonts, corners, sizes, app icon, frosted glass, the menu, the gestures, the tab switcher, the home page and how every website looks: all adjustable. See [Make it yours](#make-it-yours) |
 | **Themes** | Material You or any colour in three palette styles, a choice of fonts, adjustable interface size and corners, OLED black, dark mode for every site |
 | **Privacy** | Tracking protection, HTTPS-only, Global Privacy Control, DNS over HTTPS, forget-on-close, app lock, profile locks |
@@ -120,6 +121,10 @@ When a site has a web app manifest, the menu offers **Install** instead of the p
   - **Hide something, for good**: tap a cookie banner, a newsletter box or a rail of "related" links, check the outline (Wider takes what it sits in, Similar takes everything like it), then Hide. It stays hidden on every later visit, before the page draws. Or show only one thing.
   - **Custom CSS**, and looks you can copy to another site or send to someone.
   - For every website at once: Settings › Customise appearance › Colours of every website.
+- **DevTools**: Menu › Site Settings › DevTools opens developer tools for the page, which stays visible above them. They are Firefox's own tools with a window made for a phone, and only run while they're open.
+  - **Console**: what the page logs, and a line to run JavaScript of your own.
+  - **Elements**: the page as a tree, with styles and computed values. Tap something on the page to find it, then copy, edit or delete it.
+  - **Network**: every request with its headers and response. **Storage**: cookies, local and session storage, databases and caches. **Sources**: scripts and style sheets, searchable.
 - **Reopen and duplicate**: a closed tab comes back with its back/forward history, from the Undo note, the tab switcher, Menu › More › Reopen, or the Recently closed list in History. Duplicate opens a second tab on the same page with the same history.
 - **Bookmarks and reading list**: Menu › More › Add to… keeps a page in a bookmark folder or on your reading list. Both are searchable, show up while you type in Search, and bookmarks import from and export to the bookmarks file every other browser uses.
 - **Lock to one tab**: Menu › More › Lock tab before you hand someone your phone. Only that page works until you unlock Ark with your fingerprint, face or screen lock.

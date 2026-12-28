@@ -21,11 +21,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.roundToInt
+import kotlin.math.ceil
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -61,6 +63,13 @@ const val GLASS_MAX = 1.4f
 /** The growing blur of a fading panel: each band's share of the full blur, and where it comes in (from, to). */
 private val BANDS = arrayOf(floatArrayOf(0.1f, 0f, 0.22f), floatArrayOf(0.28f, 0.18f, 0.45f), floatArrayOf(0.6f, 0.4f, 0.7f), floatArrayOf(1f, 0.62f, 0.95f))
 
+/**
+ * How much smaller than the screen glass is worked out: a blurred picture has no detail to lose, and at a quarter
+ * of the size it is a sixteenth of the work. The start of a fade is hardly blurred at all, so it keeps more.
+ */
+private const val SMALL = 0.25f
+private const val SHARP = 0.5f
+
 /** Marks content that glass panels in front of it may blur. Costs one extra layer, and nothing while glass is off. */
 @Composable
 fun Modifier.glassSource(): Modifier {
@@ -95,6 +104,9 @@ fun Modifier.glass(color: Color, shape: Shape, fade: (() -> Dp)? = null, frame: 
     val base = androidx.compose.material3.MaterialTheme.colorScheme.surface
     val more = listOf(rememberGraphicsLayer(), rememberGraphicsLayer(), rememberGraphicsLayer())
     val steps = listOf(more[0], more[1], more[2], layer)
+    // What is behind the panel, drawn once per frame however many blurs are made of it.
+    val behind = rememberGraphicsLayer()
+    val mix = rememberGraphicsLayer()
     // Settings › Appearance › Glass strength: weaker glass blurs less and keeps less of its own colour.
     val strength = Prefs.glassStrength.coerceIn(GLASS_MIN, GLASS_MAX)
     val blur = with(LocalDensity.current) { 22.dp.toPx() } * strength
@@ -109,37 +121,54 @@ fun Modifier.glass(color: Color, shape: Shape, fade: (() -> Dp)? = null, frame: 
             val fadePx = fade?.invoke()?.toPx() ?: 0f
             if (size.height + fadePx < 1f) return@drawBehind
             val me = coords?.takeIf { it.isAttached }?.positionInRoot() ?: at
-            val area = IntSize(size.width.roundToInt(), (size.height + fadePx).roundToInt())
+            val full = androidx.compose.ui.geometry.Size(size.width, size.height + fadePx)
             val tint = color.copy(alpha = color.alpha * (TINT * strength).coerceAtMost(0.8f))
-            fun GraphicsLayer.frost(radius: Float, from: Float, to: Float) {
-                renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-                compositingStrategy = CompositingStrategy.Offscreen
-                record(area) {
-                    drawRect(base)
-                    for (s in state.sources) {
-                        val c = s.coords?.takeIf { it.isAttached } ?: continue
-                        val p = c.positionInRoot() - me
-                        translate(p.x, p.y + fadePx) { drawLayer(s.layer) }
-                    }
-                    // Nothing of this band above `from`, all of it below `to` (fractions of the height).
-                    if (to > 0f) drawRect(Brush.verticalGradient(from to Color.Transparent, to to Color.Black), blendMode = BlendMode.DstIn)
+            val tall = size.height
+            fun small(by: Float) = IntSize(ceil(full.width * by).toInt(), ceil(full.height * by).toInt())
+            fun GraphicsLayer.shoot(by: Float) = record(small(by)) {
+                drawRect(base)
+                for (s in state.sources) {
+                    val c = s.coords?.takeIf { it.isAttached } ?: continue
+                    val p = c.positionInRoot() - me
+                    scale(by, by, Offset.Zero) { translate(p.x, p.y + fadePx) { drawLayer(s.layer) } }
                 }
             }
+            fun DrawScope.show(l: GraphicsLayer, by: Float) = scale(1 / by, 1 / by, Offset.Zero) { drawLayer(l) }
             if (fadePx <= 0f) {
-                layer.frost(blur, 0f, 0f)
+                layer.renderEffect = BlurEffect(blur * SMALL, blur * SMALL, TileMode.Clamp)
+                layer.compositingStrategy = CompositingStrategy.Offscreen
+                layer.shoot(SMALL)
                 // A blur spills over its own edges: without this it covers the page's last line, right above the bar.
-                clipRect { drawLayer(layer) }
+                clipRect { show(layer, SMALL) }
                 drawRect(tint)
                 return@drawBehind
             }
             // A blur that grows: four copies, each blurred more than the one before and each starting further
             // down, so the page goes from sharp at the top to fully frosted at the bottom with no edge anywhere.
-            translate(0f, -fadePx) {
-                steps.forEachIndexed { i, l ->
-                    l.frost(blur * BANDS[i][0], BANDS[i][1], BANDS[i][2])
-                    drawLayer(l)
+            behind.compositingStrategy = CompositingStrategy.Offscreen
+            behind.shoot(SHARP)
+            steps.forEachIndexed { i, l ->
+                val by = if (i == 0) SHARP else SMALL
+                val (share, from, to) = BANDS[i]
+                l.renderEffect = BlurEffect(blur * share * by, blur * share * by, TileMode.Clamp)
+                l.compositingStrategy = CompositingStrategy.Offscreen
+                l.record(small(by)) {
+                    if (by == SHARP) drawLayer(behind) else scale(by / SHARP, by / SHARP, Offset.Zero) { drawLayer(behind) }
+                    // Nothing of this band above `from`, all of it below `to` (fractions of the height).
+                    drawRect(Brush.verticalGradient(from to Color.Transparent, to to Color.Black), blendMode = BlendMode.DstIn)
                 }
-                drawRect(Brush.verticalGradient(0.1f to Color.Transparent, 1f to tint), size = androidx.compose.ui.geometry.Size(area.width.toFloat(), area.height.toFloat()))
+            }
+            // All but the first band go on top of each other small, so the screen itself is painted over just once.
+            mix.compositingStrategy = CompositingStrategy.Offscreen
+            mix.record(small(SMALL)) {
+                for (i in 1..steps.lastIndex) drawLayer(steps[i])
+                // The colour is all there as far down as the panel is high.
+                drawRect(Brush.verticalGradient(0.1f to Color.Transparent, 1f to tint, endY = tall * SMALL))
+            }
+            translate(0f, -fadePx) {
+                // The second band covers the rest of the first.
+                clipRect(bottom = full.height * BANDS[1][2] + blur * BANDS[1][0], right = full.width) { show(steps[0], SHARP) }
+                clipRect(bottom = full.height, right = full.width) { show(mix, SMALL) }
             }
         }
 }

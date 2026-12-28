@@ -453,6 +453,9 @@ object Engine {
         Fire.post(org.json.JSONObject().put("type", "curtain").put("rules", rules))
     }
 
+    /** The developer tools' server: for a computer over USB (Settings), and for Ark's own DevTools while they're open. */
+    fun debugging() { if (isReady) runtime.settings.setRemoteDebuggingEnabled(Prefs.remoteDebugging || DevTools.current != null) }
+
     /** Push changed preferences into the live runtime. */
     fun applySettings() {
         if (!isReady) return
@@ -462,7 +465,7 @@ object Engine {
         s.setPreferredColorScheme(colorScheme())
         applyDarkReader()
         s.setForceUserScalableEnabled(Prefs.forceZoom)
-        s.setRemoteDebuggingEnabled(Prefs.remoteDebugging)
+        debugging()
         s.setFontSizeFactor(Prefs.fontScale)
         s.setGlobalPrivacyControl(Prefs.gpc)
         s.setAllowInsecureConnections(if (Prefs.httpsOnly) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL)

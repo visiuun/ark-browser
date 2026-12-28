@@ -6,6 +6,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.vis.ark.browser.Browser
+import dev.vis.ark.browser.DevTools
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,6 +93,29 @@ class BrowserSmokeTest {
             waitFor("all pages") { made.all { t -> !t.loading && t.progress == 100 } }
             onMain { made.shuffled().forEach { t -> Browser.close(t, undoable = false) } }
             assertTrue(onMain { made.none { t -> t in Browser.tabs } })
+        }
+    }
+
+    /** Two tabs on one address: the tools have to belong to the one on screen, and leave nothing running behind. */
+    @Test fun devToolsBelongToTheTabOnScreen() {
+        ActivityScenario.launch(BrowserActivity::class.java).use {
+            val page = page("Tools${System.nanoTime()}")
+            val tabs = (1..2).map { val t = onMain { Browser.newTab(page, select = true) }; waitFor("a page") { !t.loading && t.progress == 100 }; t }
+            for (tab in tabs) {
+                onMain { Browser.select(tab) }
+                Thread.sleep(2_500) // the tab that was left goes to sleep a moment later
+                val tools = onMain { DevTools.open(tab); DevTools.current!! }
+                waitFor("the tools to connect") { tools.state != DevTools.State.Connecting }
+                assertEquals(DevTools.State.Ready, onMain { tools.state })
+                onMain { tools.run("document.visibilityState + 1") }
+                waitFor("an answer") { tools.log.any { l -> l.level == DevTools.Level.Result } }
+                assertTrue(onMain { tools.log.last { l -> l.level == DevTools.Level.Result }.parts.first().text.contains("visible1") })
+                onMain { tools.openElements() }
+                waitFor("the page's elements") { tools.root?.children?.firstOrNull { n -> n.type == 1 }?.children?.firstOrNull { n -> n.name == "body" }?.children?.any { n -> n.name == "h1" } == true }
+                onMain { DevTools.shut() }
+                assertEquals(null, onMain { DevTools.current })
+            }
+            onMain { tabs.forEach { t -> Browser.close(t, undoable = false) } }
         }
     }
 

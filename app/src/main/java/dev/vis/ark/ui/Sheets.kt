@@ -561,6 +561,9 @@ fun SiteSettingsContent(tab: Tab, onDone: () -> Unit) {
             OutlinedButton(onClick = { Browser.newTab("view-source:" + tab.url, tab.private); onDone() }) {
                 MIcon(Sym.Code, null); Spacer(Modifier.width(8.dp)); Text("Source".t)
             }
+            if (tab.url.startsWith("http")) OutlinedButton(onClick = { dev.vis.ark.browser.DevTools.open(tab); onDone() }) {
+                MIcon(Sym.Terminal, null); Spacer(Modifier.width(8.dp)); Text("DevTools".t)
+            }
         }
         Spacer(Modifier.height(10.dp))
     }

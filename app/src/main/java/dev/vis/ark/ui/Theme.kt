@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -208,6 +209,15 @@ private fun animateColorScheme(target: ColorScheme): ColorScheme = ColorScheme(
 
 /** A corner radius scaled by Settings › Appearance › Corners. */
 fun rd(v: Dp): Dp = v * Prefs.roundness
+
+/**
+ * What goes behind the status bar over a page that asks for [page]. With Ark in dark, a light one is left out: some
+ * phones' own themes keep the clock and icons pale whatever an app asks for, and pale on light can't be read.
+ */
+fun barColor(page: Color?, dark: Boolean, own: Color): Color = page?.takeIf { !dark || !darkIconsOn(it) } ?: own
+
+/** Whether dark icons are the ones that can be read on [bar]. */
+fun darkIconsOn(bar: Color): Boolean = bar.luminance() > 0.35f
 
 /** Colour of the home page's cards, by Settings › Appearance › Card style (0 filled, 1 outlined, 2 none). */
 @Composable

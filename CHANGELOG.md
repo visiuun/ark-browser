@@ -2,6 +2,16 @@
 
 What's new in every version of Ark, newest first. Ark shows this same list in **Settings › Updates › Version history**.
 
+## 1.22.0 (2026-12-28)
+
+Faster pages and smoother glass on slower phones, and developer tools.
+
+- **DevTools**: Menu › Site Settings › DevTools opens developer tools for the page you're on: a console that runs JavaScript, the page's elements and their styles (tap something on the page to find it, edit it or delete it), everything the page loads, its cookies and storage, and its scripts and style sheets. They only run while they're open, so pages aren't any slower for having them.
+- **Match Ark is quicker**: recolouring a page takes much less work while it loads, most of all on big sites like GitHub. Pages look the same as before.
+- **Frosted and gradient glass scroll more smoothly** on phones with a slower graphics chip. They look the same as before.
+- **No more black page** after turning Frosted glass off in Settings.
+- **Status bar icons are easy to see again** on light pages while Ark is dark: the strip behind them now stays dark, also on phones whose theming app keeps the icons white.
+
 ## 1.21.0 (2026-12-26)
 
 - **Version history**: Settings › Updates › Version history lists what changed in every version of Ark, and works offline. The same list is in `CHANGELOG.md` on GitHub.

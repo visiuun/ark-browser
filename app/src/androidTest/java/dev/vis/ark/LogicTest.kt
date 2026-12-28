@@ -3,6 +3,7 @@ package dev.vis.ark
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.vis.ark.browser.Ai
+import dev.vis.ark.browser.DevTools
 import dev.vis.ark.browser.Engine
 import dev.vis.ark.browser.Search
 import dev.vis.ark.browser.Summarizer
@@ -124,6 +125,24 @@ class LogicTest {
         assertEquals(listOf("A <one>", "B's", "Loose"), got.map { it.title })
         // What Ark writes, Ark (and every other browser) reads back.
         assertEquals(got.map { Triple(it.url, it.title, it.folder) }.toSet(), Saved.parse(Saved.html(got)).map { Triple(it.url, it.title, it.folder) }.toSet())
+    }
+
+    @Test fun devToolsShowTheSitesOwnColours() {
+        assertEquals("color: red; margin: 0", DevTools.bare("color: var(--rf_t_ff0000,red); margin: 0"))
+        assertEquals("a{color:rgb(1, 2, 3)}", DevTools.unarked("a{color:var(--rf_t_010203,rgb(1, 2, 3))}"))
+        assertEquals("color: red;", DevTools.unarked("--rf_x: 1; color: red"))
+        assertEquals("color: var(--mine, blue)", DevTools.unarked("color: var(--mine, blue)"))
+        assertEquals(listOf("background: url(\"a;b\");", "color: red;"), DevTools.declarations("background: url(\"a;b\"); color: red"))
+    }
+
+    @Test fun lightPagesKeepTheStatusBarReadable() {
+        val own = androidx.compose.ui.graphics.Color(0xFF1D1E22)
+        val white = 0xFFFFFFFF.toInt(); val navy = 0xFF102040.toInt()
+        assertEquals(own, dev.vis.ark.ui.barColor(androidx.compose.ui.graphics.Color(white), true, own))
+        assertEquals(androidx.compose.ui.graphics.Color(navy), dev.vis.ark.ui.barColor(androidx.compose.ui.graphics.Color(navy), true, own))
+        assertEquals(androidx.compose.ui.graphics.Color(white), dev.vis.ark.ui.barColor(androidx.compose.ui.graphics.Color(white), false, own))
+        assertTrue(dev.vis.ark.ui.darkIconsOn(androidx.compose.ui.graphics.Color(white)))
+        assertFalse(dev.vis.ark.ui.darkIconsOn(own))
     }
 
     @Test fun menuTilesFillTheirRows() {

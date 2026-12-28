@@ -175,10 +175,10 @@ fun ArkRoot(activity: BrowserActivity) {
     }
     LaunchedEffect(Downloads.active.size) { if (Downloads.active.isNotEmpty()) activity.askNotificationsOnce() }
 
-    val statusColor = if (tab != null && screen == Screen.None && !switcher && !tab.reader && !dev.vis.ark.browser.Restyler.matches(tab)) tab.themeColor ?: cs.surfaceContainer else cs.surface
+    val statusColor = if (tab != null && screen == Screen.None && !switcher && !tab.reader && !dev.vis.ark.browser.Restyler.matches(tab)) barColor(tab.themeColor, dark, cs.surfaceContainer) else cs.surface
     SideEffect {
         val c = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-        c.isAppearanceLightStatusBars = if (switcher || screen != Screen.None || tab == null) !dark else statusColor.luminance() > 0.5f
+        c.isAppearanceLightStatusBars = if (switcher || screen != Screen.None || tab == null) !dark else darkIconsOn(statusColor)
         c.isAppearanceLightNavigationBars = !dark
     }
 
@@ -364,9 +364,15 @@ fun ArkRoot(activity: BrowserActivity) {
                 val pullTrigger = with(density) { 72.dp.toPx() }
                 var pull by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
                 var refreshing by remember { mutableStateOf(false) }
-                AndroidView(
+                // Only a TextureView's picture can be drawn a second time, blurred. It costs a copy of every frame
+                // and can't show protected video, so the page is one only while glass is on. GeckoView never hears
+                // of the surface of a SurfaceView it is switched back to, and stays black: turning glass on or off
+                // makes a new view instead.
+                androidx.compose.runtime.key(glass) { AndroidView(
                     factory = { ctx ->
-                        PullGeckoView(ctx).also {
+                        // The page can only be in one view at a time.
+                        gecko?.let { old -> if (old.session != null) old.releaseSession() }
+                        PullGeckoView(ctx, if (glass) GeckoView.BACKEND_TEXTURE_VIEW else GeckoView.BACKEND_SURFACE_VIEW).also {
                             it.coverUntilFirstPaint(coverColor)
                             it.onPull = { d -> pull = d }
                             it.onRelease = { d ->
@@ -382,10 +388,6 @@ fun ArkRoot(activity: BrowserActivity) {
                     update = { v ->
                         @Suppress("UNUSED_EXPRESSION") epoch
                         if (v.autofillEnabled != Prefs.systemAutofill) v.autofillEnabled = Prefs.systemAutofill
-                        // Only a TextureView's picture can be drawn a second time, blurred. It costs a copy of
-                        // every frame and can't show protected video, so the page is one only while glass is on.
-                        val backend = if (glass) GeckoView.BACKEND_TEXTURE_VIEW else GeckoView.BACKEND_SURFACE_VIEW
-                        if (v.backend != backend) v.useBackend(backend)
                         val s = Browser.current?.session
                         if (s != null && s.isOpen && !coverUp) {
                             if (v.session !== s) { if (v.session != null) v.releaseSession(); v.setSession(s) }
@@ -406,7 +408,8 @@ fun ArkRoot(activity: BrowserActivity) {
                         val p = m.measure(c.copy(minHeight = h, maxHeight = h))
                         layout(c.maxWidth, c.maxHeight) { p.place(0, -(barPx.intValue * lift.value).roundToInt()) }
                     }.glassSource(),
-                )
+                    onRelease = { v -> if (v.session != null) v.releaseSession(); if (gecko === v) gecko = null },
+                ) }
                 // Pull-to-refresh indicator: follows the finger, spins while the page reloads.
                 val loading = tab?.loading == true
                 LaunchedEffect(refreshing, loading) {
@@ -510,6 +513,14 @@ fun ArkRoot(activity: BrowserActivity) {
             onPick = { mode -> tab?.let { Browser.pickElement(it, mode, cs.inverseSurface.toArgb(), cs.inverseOnSurface.toArgb(), cs.primary.toArgb(), cs.onPrimary.toArgb()) } },
             onClose = { customizing = null },
         )
+
+        // ---- Developer tools: they belong to one page, and stop with it
+        val tools = dev.vis.ark.browser.DevTools.current
+        LaunchedEffect(tools, tab, handover, switcher, screen) {
+            if (tools != null && (tab !== tools.tab || handover || switcher || screen != Screen.None)) dev.vis.ark.browser.DevTools.shut()
+        }
+        LaunchedEffect(tools) { if (tools != null) customizing = null }
+        DevToolsPanel(tools)
 
         // ---- Long-press context menu
         val ctxReq = Browser.prompts.firstOrNull() as? Req.Context
