@@ -5,15 +5,19 @@ import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import android.webkit.URLUtil
@@ -24,6 +28,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import dev.vis.ark.BrowserActivity
@@ -90,7 +95,7 @@ object Downloads {
             val d = Active(o.getLong("id"), o.getString("name"), o.getString("url"), o.optString("mime"), false, o.optString("referrer").ifBlank { null },
                 o.optLong("total", -1), o.optLong("written"), o.optString("uri").ifBlank { null }, if (o.optString("state") == "Failed") State.Failed else State.Paused)
             if (d.total > 0 && d.written >= d.total && d.uri != null) finish(Browser.app, d, notify = false)
-            else active[d.id] = d
+            else { active[d.id] = d; Notifier.correct(Browser.app, d) }
         }
     }
 
@@ -184,6 +189,7 @@ object Downloads {
             d.state = State.Running
             if (active[d.id] == null) { active[d.id] = d; Browser.host?.snack("Downloading %s".t(d.name)) }
             persistActive()
+            DownloadService.start(ctx)
         }
         Notifier.ensureChannels(ctx)
         thread(name = "download-${d.id}") {
@@ -214,7 +220,7 @@ object Downloads {
                             val now = System.currentTimeMillis()
                             if (now - last > 400) {
                                 last = now
-                                Notifier.progress(ctx, d.id, d.name, d.progress, speedText(ctx, d))
+                                Notifier.progress(ctx, d, speedText(ctx, d))
                                 main.post { persistActive() }
                             }
                         }
@@ -222,25 +228,32 @@ object Downloads {
                     }
                 }
                 if (d.cancel) {
-                    main.post { if (active[d.id] === d) { d.state = State.Paused; persistActive() } }
-                    Notifier.cancel(ctx, d.id)
+                    main.post { rest(ctx, d, State.Paused) }
                     return@thread
                 }
                 main.post { finish(ctx, d, notify = true) }
             } catch (e: Exception) {
                 main.post {
-                    if (active[d.id] !== d) return@post
+                    if (active[d.id] !== d) { Notifier.cancel(ctx, d.id); return@post }
                     if (d.resumable && !d.private && d.uri != null) {
-                        d.state = State.Failed; persistActive()
+                        rest(ctx, d, State.Failed)
                         Browser.host?.snack("Download stopped: %s".t(d.name), "Retry".t) { resume(ctx, d) }
                     } else {
                         discard(ctx, d)
                         Browser.host?.snack("Download failed: %s".t(e.message ?: d.name))
                     }
                 }
-                Notifier.cancel(ctx, d.id)
             }
         }
+    }
+
+    /** It stopped, for now or for good, and its notification says so; if it was thrown away, that goes too. */
+    private fun rest(ctx: Context, d: Active, state: State) {
+        if (active[d.id] !== d) { Notifier.cancel(ctx, d.id); return }
+        d.state = state
+        persistActive()
+        DownloadService.settle()
+        Notifier.resting(ctx, d)
     }
 
     /** Every byte is in: the file becomes visible in Downloads and joins the list. */
@@ -249,6 +262,7 @@ object Downloads {
         if (Build.VERSION.SDK_INT >= 29) runCatching { ctx.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) }
         val item = Item(d.id, d.name, uri.toString(), d.mime, d.written, System.currentTimeMillis(), d.url.take(500))
         active.remove(d.id); persistActive()
+        DownloadService.settle()
         if (!d.private) { items.add(0, item); persist() }
         if (notify) {
             Browser.host?.snack("Downloaded %s".t(d.name), "Open".t) { open(ctx, item) }
@@ -280,13 +294,14 @@ object Downloads {
         if (!d.resumable || d.state == State.Running) return
         d.state = State.Running
         d.cancel = false
+        Notifier.progress(ctx, d)
         val from = if (d.uri != null) d.written else 0L
         request(d.url, d.referrer, d.private, from).accept({ r ->
-            val body = r?.body ?: run { main.post { d.state = State.Failed; persistActive() }; return@accept }
+            val body = r?.body ?: run { main.post { rest(ctx, d, State.Failed) }; return@accept }
             // Removed or paused while the site was answering: leave it as it is.
             if (active[d.id] !== d || d.cancel) {
                 runCatching { body.close() }
-                main.post { if (active[d.id] === d) { d.state = State.Paused; persistActive() } }
+                main.post { rest(ctx, d, State.Paused) }
                 return@accept
             }
             val code = r.statusCode
@@ -294,7 +309,7 @@ object Downloads {
             // Anything but the rest of the file (206) or the whole file again (200) is an error page: keep what's saved.
             if (code != 206 && code != 200) {
                 runCatching { body.close() }
-                main.post { d.state = State.Failed; persistActive(); Browser.host?.snack("Couldn't resume %s (the site answered %s)".t(d.name, code)) }
+                main.post { rest(ctx, d, State.Failed); Browser.host?.snack("Couldn't resume %s (the site answered %s)".t(d.name, code)) }
                 return@accept
             }
             val partial = code == 206 && from > 0
@@ -305,13 +320,14 @@ object Downloads {
                 r.headers.entries.firstOrNull { it.key.equals("content-range", true) }?.value?.substringAfter('/')?.toLongOrNull()?.let { d.total = it }
             }
             start(ctx, d, body, append = partial)
-        }, { e -> main.post { d.state = State.Failed; persistActive(); Browser.host?.snack("Couldn't resume: %s".t(e?.message ?: d.name)) } })
+        }, { e -> main.post { rest(ctx, d, State.Failed); Browser.host?.snack("Couldn't resume: %s".t(e?.message ?: d.name)) } })
     }
 
     /** Stops a download and deletes what it had saved so far. */
     fun discard(ctx: Context, d: Active) {
         d.cancel = true
         active.remove(d.id); persistActive()
+        DownloadService.settle()
         Notifier.cancel(ctx, d.id)
         d.uri?.let { u -> thread { runCatching { ctx.contentResolver.delete(Uri.parse(u), null, null) } } }
     }
@@ -339,6 +355,7 @@ object Downloads {
 object Notifier : WebNotificationDelegate {
     private const val DL = "downloads"
     private const val WEB = "web"
+    const val ACTION_DOWNLOADS = "dev.vis.ark.SHOW_DOWNLOADS"
     private val web = HashMap<String, Pair<Int, WebNotification>>()
     private var nextWebId = 50_000
     private lateinit var ctx: Context
@@ -355,13 +372,82 @@ object Notifier : WebNotificationDelegate {
 
     private fun nm() = ctx.getSystemService(NotificationManager::class.java)
 
-    fun progress(c: Context, id: Long, name: String, p: Float, detail: String = "") {
+    private val main = Handler(Looper.getMainLooper())
+    private val waiting = HashMap<Int, Runnable>()
+    private var spoke = 0L
+
+    /**
+     * Android drops an update that comes right after another one. For progress that doesn't matter, but how a download
+     * ended has to get through ([last]), or its notification would claim to be downloading for good: it keeps its distance.
+     */
+    private fun say(id: Int, n: android.app.Notification, last: Boolean = false) = synchronized(waiting) {
+        waiting.remove(id)?.let(main::removeCallbacks)
+        val now = android.os.SystemClock.uptimeMillis()
+        val wait = spoke + 600 - now
+        if (last && wait > 0) {
+            val r = Runnable { synchronized(waiting) { if (waiting.remove(id) != null) { spoke = now + wait; nm().notify(id, n) } } }
+            waiting[id] = r
+            main.postDelayed(r, wait)
+            Unit
+        } else { spoke = now; nm().notify(id, n) }
+    }
+
+    /** Opens the Downloads list, and carries [resume] on with it. */
+    private fun list(d: Downloads.Active, resume: Boolean = false): PendingIntent {
+        val i = Intent(ctx, BrowserActivity::class.java).setAction(ACTION_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        // The address only tells the two apart for Android.
+        if (resume) i.setData(Uri.parse("ark:resume")).putExtra("resume", d.id)
+        return PendingIntent.getActivity(ctx, d.id.toInt(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun act(d: Downloads.Active, action: String) = PendingIntent.getBroadcast(
+        ctx, d.id.toInt(), Intent(ctx, DownloadReceiver::class.java).setAction(action).putExtra("id", d.id),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun download(d: Downloads.Active, icon: Int) = NotificationCompat.Builder(ctx, DL).setSmallIcon(icon)
+        .setContentTitle(d.name).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_PROGRESS).setContentIntent(list(d))
+
+    fun progress(c: Context, d: Downloads.Active, detail: String = "") {
         ensureChannels(c); if (!allowed()) return
-        val n = NotificationCompat.Builder(ctx, DL).setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(name).setOnlyAlertOnce(true).setOngoing(true)
+        say(d.id.toInt(), running(c, d, detail))
+    }
+
+    fun running(c: Context, d: Downloads.Active, detail: String = ""): android.app.Notification {
+        ensureChannels(c)
+        val p = d.progress
+        return download(d, android.R.drawable.stat_sys_download).setOngoing(true)
             .apply { if (detail.isNotEmpty()) setContentText(detail) }
-            .setProgress(100, (p * 100).toInt().coerceAtLeast(0), p < 0).build()
-        nm().notify(id.toInt(), n)
+            .setProgress(100, (p * 100).toInt().coerceAtLeast(0), p < 0)
+            .apply { if (d.resumable) addAction(0, "Pause".t, act(d, DownloadReceiver.PAUSE)) }
+            .addAction(0, "Cancel".t, act(d, DownloadReceiver.CANCEL)).build()
+    }
+
+    /** For a download that was over before Android had even started [DownloadService]. */
+    fun brief(c: Context): android.app.Notification {
+        ensureChannels(c)
+        return NotificationCompat.Builder(ctx, DL).setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle("Downloading…".t).build()
+    }
+
+    /** Paused or stopped: how far it got, and a way to carry on. */
+    fun resting(c: Context, d: Downloads.Active) {
+        ensureChannels(c); if (!allowed()) return
+        val failed = d.state == Downloads.State.Failed
+        fun size(n: Long) = android.text.format.Formatter.formatShortFileSize(ctx, n)
+        val size = if (d.total > 0) "${size(d.written)} / ${size(d.total)}" else size(d.written)
+        val n = download(d, android.R.drawable.stat_sys_download_done)
+            .setContentText((if (failed) "Stopped · %s" else "Paused · %s").t(size))
+            .apply { if (d.total > 0) setProgress(100, (d.progress * 100).toInt(), false) }
+            // Through the app itself: Android may have closed Ark since, and only an open Ark can download.
+            .apply { if (d.resumable) addAction(0, (if (failed) "Retry" else "Resume").t, list(d, resume = true)) }
+            .addAction(0, "Cancel".t, act(d, DownloadReceiver.CANCEL)).build()
+        say(d.id.toInt(), n, last = true)
+    }
+
+    /** Ark was closed in the middle of it, and its notification still claims to be downloading. */
+    fun correct(c: Context, d: Downloads.Active) {
+        ensureChannels(c)
+        if (runCatching { nm().activeNotifications.any { it.id == d.id.toInt() } }.getOrDefault(false)) resting(c, d)
     }
 
     fun done(c: Context, id: Long, item: Downloads.Item) {
@@ -369,10 +455,10 @@ object Notifier : WebNotificationDelegate {
         val pi = PendingIntent.getActivity(ctx, id.toInt(), Downloads.openIntent(item), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(ctx, DL).setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(item.name).setContentText("Download complete".t).setContentIntent(pi).setAutoCancel(true).build()
-        nm().notify(id.toInt(), n)
+        say(id.toInt(), n, last = true)
     }
 
-    fun cancel(c: Context, id: Long) { ensureChannels(c); nm().cancel(id.toInt()) }
+    fun cancel(c: Context, id: Long) { ensureChannels(c); synchronized(waiting) { waiting.remove(id.toInt())?.let(main::removeCallbacks) }; nm().cancel(id.toInt()) }
 
     override fun onShowNotification(notification: WebNotification) {
         if (!::ctx.isInitialized || !allowed()) return
@@ -399,5 +485,80 @@ object Notifier : WebNotificationDelegate {
     fun click(tag: String?) {
         val n = web.remove(tag ?: return) ?: return
         runCatching { n.second.click() }
+    }
+}
+
+/** Pause and Cancel on a download's notification. */
+class DownloadReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getLongExtra("id", 0)
+        val d = Downloads.pending().firstOrNull { it.id == id } ?: return Notifier.cancel(context, id)
+        when (intent.action) {
+            PAUSE -> if (d.state == Downloads.State.Running) Downloads.pause(d)
+            CANCEL -> Downloads.discard(context, d)
+        }
+    }
+
+    companion object {
+        const val PAUSE = "dev.vis.ark.download.PAUSE"
+        const val CANCEL = "dev.vis.ark.download.CANCEL"
+    }
+}
+
+/**
+ * Keeps Ark connected while something downloads. Android takes the network away from an app a few seconds after
+ * it leaves the screen, which used to stop every longer download. It wears the notification of one of the downloads
+ * and is gone as soon as none is running. Main thread only.
+ */
+class DownloadService : Service() {
+    private var shown = 0
+    private val awake by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ark:download") }
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        current = this
+        if (!awake.isHeld) awake.acquire(6 * 3_600_000L)
+        if (next() == null && shown == 0) { front(BRIEF, Notifier.brief(this)); ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); shown = 0 }
+        follow()
+        return START_NOT_STICKY
+    }
+
+    private fun next() = Downloads.active.values.filter { it.state == Downloads.State.Running }.minByOrNull { it.id }
+
+    private fun front(id: Int, n: android.app.Notification) {
+        shown = id
+        runCatching { ServiceCompat.startForeground(this, id, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0) }
+    }
+
+    private fun follow() {
+        val d = next()
+        if (d != null && d.id.toInt() == shown) return
+        // Let go of the last one without taking it away: it says how that download ended.
+        if (shown != 0) ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        shown = 0
+        if (d != null) front(d.id.toInt(), Notifier.running(this, d, Downloads.speedText(this, d))) else stopSelf()
+    }
+
+    /** Android 15 and newer allow six hours a day of this. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        if (current === this) current = null
+        if (awake.isHeld) awake.release()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val BRIEF = 49_999
+        private var current: DownloadService? = null
+
+        fun start(c: Context) { runCatching { ContextCompat.startForegroundService(c, Intent(c, DownloadService::class.java)) } }
+
+        /** A download ended, for whatever reason. */
+        fun settle() { current?.follow() }
     }
 }

@@ -129,6 +129,10 @@ fun ArkRoot(activity: BrowserActivity) {
     LaunchedEffect(BrowserActivity.pendingUpdate) {
         if (BrowserActivity.pendingUpdate) { sheet = null; switcher = false; screen = Screen.Settings; BrowserActivity.pendingUpdate = false }
     }
+    // A download's notification → the Downloads list.
+    LaunchedEffect(BrowserActivity.pendingDownloads) {
+        if (BrowserActivity.pendingDownloads) { sheet = null; switcher = false; screen = Screen.Downloads; BrowserActivity.pendingDownloads = false }
+    }
     // Fix a mistyped address: the search sheet with the failed address in it, loading in the same tab.
     fun editFailed(t: dev.vis.ark.browser.Tab) {
         t.editOffered = true

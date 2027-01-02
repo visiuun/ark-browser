@@ -2,6 +2,12 @@
 
 What's new in every version of Ark, newest first. Ark shows this same list in **Settings › Updates › Version history**.
 
+## 1.23.0 (2027-01-02)
+
+- **Downloads go on when you leave Ark**: Android cut the connection a few seconds after Ark left the screen, so a longer download stopped. It now keeps running in the background until it's done.
+- **Pause, Resume and Cancel in the notification** of a download, and tapping it opens your downloads. A paused or stopped download says how far it got instead of vanishing from the notifications.
+- **On the island**: with [Rebar](https://github.com/visiuun/rebar) installed, downloads show on its island with the same buttons, and say when they're done.
+
 ## 1.22.0 (2026-12-28)
 
 Faster pages and smoother glass on slower phones, and developer tools.

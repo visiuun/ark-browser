@@ -47,6 +47,8 @@ class BrowserActivity : ComponentActivity(), Host {
         var inPip by mutableStateOf(false)
         /** Set when the "update available" notification is tapped: Root opens Settings. */
         var pendingUpdate by mutableStateOf(false)
+        /** Set when a download's notification is tapped: Root opens the Downloads list. */
+        var pendingDownloads by mutableStateOf(false)
         /** App lock or a locked profile: true while Ark is covered and waiting for a fingerprint, face or screen-lock check. */
         var locked by mutableStateOf(false)
         /** Bumped each time another app hands Ark a link or text to open: Root clears any sheet covering the new tab. */
@@ -374,6 +376,10 @@ class BrowserActivity : ComponentActivity(), Host {
             Intent.ACTION_ASSIST -> pendingSearch = ""
             ACTION_WEB_NOTIFICATION -> Notifier.click(i.getStringExtra("tag"))
             dev.vis.ark.update.Updater.ACTION_SHOW -> pendingUpdate = true
+            Notifier.ACTION_DOWNLOADS -> {
+                pendingDownloads = true
+                i.getLongExtra("resume", 0).takeIf { it != 0L }?.let { id -> Downloads.pending().firstOrNull { it.id == id }?.let { Downloads.resume(this, it) } }
+            }
             "dev.vis.ark.NEW_TAB" -> pendingSearch = ""
             "dev.vis.ark.NEW_PRIVATE" -> pendingSearch = "\u0000private"
         }
